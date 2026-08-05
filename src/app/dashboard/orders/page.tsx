@@ -10,6 +10,7 @@ import { resolveActiveSellerId } from '@/lib/activeSeller'
 import { Button } from '@/components/ui/Button'
 import { Card } from '@/components/ui/Card'
 import { StatusPill, TypeTag } from '@/components/ui/StatusPill'
+import { Skeleton } from '@/components/ui/Skeleton'
 
 // Product flow: pending > confirmed > dispatched > delivered
 const PRODUCT_FLOW: Record<string, string> = {
@@ -185,7 +186,23 @@ export default function SellerOrdersPage() {
     return true
   })
 
-  if (loading) return <div className="p-10 text-merqt-text-muted">Loading...</div>
+  if (loading) return (
+    <div className="min-h-screen bg-merqt-bg py-8 px-5">
+      <div className="max-w-2xl mx-auto space-y-3">
+        <Skeleton className="h-8 w-56" />
+        {[1, 2, 3].map((i) => (
+          <Card key={i} className="p-4 space-y-3">
+            <div className="flex justify-between items-center">
+              <Skeleton className="h-4 w-24" />
+              <Skeleton className="h-4 w-16" />
+            </div>
+            <Skeleton className="h-4 w-full" />
+            <Skeleton className="h-8 w-32" />
+          </Card>
+        ))}
+      </div>
+    </div>
+  )
 
   return (
     <div className="min-h-screen bg-merqt-bg py-8 px-5">

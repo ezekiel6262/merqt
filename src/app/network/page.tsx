@@ -11,6 +11,7 @@ import { ensureUserRow } from '@/lib/ensureUser'
 import { resolveActiveSellerId } from '@/lib/activeSeller'
 import { Button } from '@/components/ui/Button'
 import { Card } from '@/components/ui/Card'
+import { Skeleton } from '@/components/ui/Skeleton'
 import { Avatar } from '@/components/ui/Avatar'
 import { PostSocialBar } from '@/components/shared/PostSocialBar'
 import { PostOwnerControls } from '@/components/shared/PostOwnerControls'
@@ -164,7 +165,25 @@ export default function NetworkPage() {
     }
   }
 
-  if (loading) return <div className="p-10 text-merqt-text-muted">Loading...</div>
+  if (loading) return (
+    <div className="min-h-screen bg-merqt-bg py-7 px-5">
+      <div className="max-w-6xl mx-auto grid grid-cols-1 lg:grid-cols-[280px_1fr_280px] gap-5">
+        <div className="space-y-2.5">
+          <Skeleton className="h-5 w-24 mb-1" />
+          {[1, 2].map((i) => <Skeleton key={i} className="h-24 rounded-card" />)}
+        </div>
+        <div className="space-y-3.5">
+          <Skeleton className="h-8 w-40 mb-2" />
+          <Skeleton className="h-28 rounded-card" />
+          {[1, 2, 3].map((i) => <Skeleton key={i} className="h-36 rounded-card" />)}
+        </div>
+        <div className="space-y-2.5">
+          <Skeleton className="h-5 w-28 mb-1" />
+          {[1, 2, 3].map((i) => <Skeleton key={i} className="h-20 rounded-card" />)}
+        </div>
+      </div>
+    </div>
+  )
 
   return (
     <div className="min-h-screen bg-merqt-bg py-7 px-5">

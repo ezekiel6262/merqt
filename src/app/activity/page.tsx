@@ -11,6 +11,7 @@ import { ensureUserRow } from '@/lib/ensureUser'
 import { formatNaira } from '@/lib/format'
 import { Button } from '@/components/ui/Button'
 import { Card } from '@/components/ui/Card'
+import { Skeleton } from '@/components/ui/Skeleton'
 import { StatusPill, TypeTag } from '@/components/ui/StatusPill'
 import { Avatar } from '@/components/ui/Avatar'
 
@@ -238,7 +239,23 @@ function ActivityInner() {
       : selectedConvo.buyer?.slug ? `/u/${selectedConvo.buyer.slug}` : null
     : null
 
-  if (loading) return <div className="p-10 text-merqt-text-muted">Loading...</div>
+  if (loading) return (
+    <div className="min-h-screen bg-merqt-bg py-8 px-5">
+      <div className="max-w-2xl mx-auto space-y-3">
+        <Skeleton className="h-8 w-40" />
+        {[1, 2, 3].map((i) => (
+          <Card key={i} className="p-4 space-y-3">
+            <div className="flex items-center gap-2.5">
+              <Skeleton className="w-9 h-9 rounded-full" />
+              <Skeleton className="h-4 w-32" />
+            </div>
+            <Skeleton className="h-4 w-full" />
+            <Skeleton className="h-4 w-2/3" />
+          </Card>
+        ))}
+      </div>
+    </div>
+  )
 
   return (
     <div className="min-h-screen bg-merqt-bg py-8 px-5">

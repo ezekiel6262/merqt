@@ -11,6 +11,7 @@ import { resolveActiveSellerId, setStoredActiveSellerId } from '@/lib/activeSell
 import { Button } from '@/components/ui/Button'
 import { Card } from '@/components/ui/Card'
 import { MetricCard } from '@/components/ui/Stat'
+import { Skeleton } from '@/components/ui/Skeleton'
 
 export default function DashboardPage() {
   const { user } = useUser()
@@ -256,7 +257,24 @@ export default function DashboardPage() {
     }
   }
 
-  if (loading) return <div className="p-10 text-merqt-text-muted">Loading...</div>
+  if (loading) return (
+    <div className="min-h-screen bg-merqt-bg py-8 px-5">
+      <div className="max-w-2xl mx-auto">
+        <Skeleton className="h-32 sm:h-40 rounded-card mb-4" />
+        <div className="flex items-center gap-3 mb-6">
+          <Skeleton className="w-12 h-12 rounded flex-shrink-0" />
+          <Skeleton className="h-6 w-48" />
+        </div>
+        <Card className="p-3.5 mb-5 space-y-2">
+          <Skeleton className="h-4 w-40" />
+          <Skeleton className="h-3 w-32" />
+        </Card>
+        <div className="grid grid-cols-2 sm:grid-cols-4 gap-3.5 mb-5">
+          {[1, 2, 3, 4].map((i) => <Skeleton key={i} className="h-16 rounded-card" />)}
+        </div>
+      </div>
+    </div>
+  )
   if (!seller) return (
     <div className="p-10">
       <p className="text-merqt-text-muted">No profile found. <Link href="/onboarding" className="text-merqt-indigo font-semibold">Set one up</Link>.</p>
