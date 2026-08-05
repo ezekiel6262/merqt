@@ -2,10 +2,17 @@ import { NextResponse } from 'next/server'
 import { auth } from '@clerk/nextjs/server'
 import { GoogleGenAI, Type } from '@google/genai'
 import { logAgentAction } from '@/lib/agents/logAgentAction'
+import { checkRateLimit } from '@/lib/agents/rateLimit'
 import { CATEGORIES, CITIES } from '@/lib/constants'
 
 export async function POST(req: Request) {
   const { userId } = auth()
+
+  const ip = req.headers.get('x-forwarded-for')?.split(',')[0]?.trim() || 'unknown'
+  const allowed = await checkRateLimit(`concierge:${ip}`)
+  if (!allowed) {
+    return NextResponse.json({ error: 'Too many searches - please wait a moment and try again.' }, { status: 429 })
+  }
 
   const { query } = await req.json()
   if (!query || typeof query !== 'string' || query.trim().length < 3) {

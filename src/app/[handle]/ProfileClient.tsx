@@ -12,6 +12,7 @@ import { Badge } from '@/components/ui/Badge'
 import { Button } from '@/components/ui/Button'
 import { Stat } from '@/components/ui/Stat'
 import { Avatar } from '@/components/ui/Avatar'
+import { LocationMap } from '@/components/shared/LocationMap'
 
 const STRIPE_BG =
   'repeating-linear-gradient(45deg, oklch(0.92 0.03 265), oklch(0.92 0.03 265) 10px, oklch(0.995 0.004 70) 10px, oklch(0.995 0.004 70) 20px)'
@@ -168,6 +169,12 @@ export function ProfileClient({
               <Stat value={seller.order_count} label="orders" />
               <Stat value={`${Math.round(seller.completion_rate)}%`} label="completed" />
             </div>
+
+            {seller.latitude != null && seller.longitude != null && (
+              <div className="border-t border-merqt-border pt-4 mt-4">
+                <LocationMap lat={seller.latitude} lng={seller.longitude} address={seller.address} />
+              </div>
+            )}
           </div>
         </div>
 

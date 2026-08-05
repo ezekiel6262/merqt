@@ -54,6 +54,9 @@ export default function DashboardPage() {
   const [deactivateError, setDeactivateError] = useState('')
   const [showDeactivateConfirm, setShowDeactivateConfirm] = useState(false)
 
+  const [growthTip, setGrowthTip] = useState('')
+  const [growthTipLoading, setGrowthTipLoading] = useState(false)
+
   function cooldownDaysLeft(changedAt: string | null | undefined): number {
     if (!changedAt) return 0
     const unlockAt = new Date(changedAt).getTime() + 30 * 24 * 60 * 60 * 1000
@@ -160,6 +163,27 @@ export default function DashboardPage() {
   }
 
   useEffect(() => { loadData() }, [user])
+
+  useEffect(() => {
+    async function loadGrowthTip() {
+      if (!activeSellerId) return
+      setGrowthTipLoading(true)
+      try {
+        const res = await fetch('/api/agents/growth/tips', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ sellerId: activeSellerId }),
+        })
+        const data = await res.json()
+        setGrowthTip(data.tip ?? '')
+      } catch {
+        setGrowthTip('')
+      } finally {
+        setGrowthTipLoading(false)
+      }
+    }
+    loadGrowthTip()
+  }, [activeSellerId])
 
   function switchSeller(id: string) {
     setStoredActiveSellerId(id)
@@ -523,6 +547,15 @@ export default function DashboardPage() {
           <MetricCard value={`${Math.round(seller.completion_rate)}%`} label="Completion" />
         </div>
 
+        {(growthTip || growthTipLoading) && (
+          <Card className="p-3.5 mb-5 bg-merqt-indigo-soft border-merqt-indigo">
+            <p className="text-[11px] font-bold uppercase tracking-wide text-merqt-indigo-dark mb-1">Tip for you</p>
+            <p className="text-sm text-merqt-indigo-dark">
+              {growthTipLoading && !growthTip ? 'Thinking of a tip for you...' : growthTip}
+            </p>
+          </Card>
+        )}
+
         <div className="flex gap-4 mb-6">
           <Link href={`/@${seller.slug}`} className="text-[13.5px] font-semibold text-merqt-indigo">View Merqt profile →</Link>
           <Link href={`/@${seller.slug}/marketplace`} className="text-[13.5px] font-semibold text-merqt-indigo">View marketplace page →</Link>
@@ -578,6 +611,21 @@ export default function DashboardPage() {
             </div>
           </div>
         )}
+
+        <Card className="p-3.5 mb-5">
+          <label className="flex items-center gap-2 text-sm">
+            <input
+              type="checkbox"
+              checked={!!seller.available_now}
+              onChange={async (e) => {
+                const available_now = e.target.checked
+                updateActiveSellerLocal({ available_now })
+                await supabase.from('sellers').update({ available_now }).eq('id', seller.id)
+              }}
+            />
+            I&apos;m available for urgent requests right now <span className="text-merqt-text-muted">(buyers can filter Discover to sellers who are free now)</span>
+          </label>
+        </Card>
 
         <Card className="p-3.5 mb-5">
           <label className="flex items-center gap-2 text-sm">

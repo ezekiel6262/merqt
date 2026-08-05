@@ -176,12 +176,20 @@ function ActivityInner() {
     }).select('id').single()
 
     if (newReview) {
-      // Fire-and-forget: never blocks or delays the buyer's review submission.
-      fetch('/api/agents/review-intelligence/check', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ reviewId: newReview.id, rating, body }),
-      }).catch(() => {})
+      // Awaited (not fire-and-forget) so the request can't be dropped by the
+      // page navigating or the component unmounting before it lands - it
+      // still never blocks the review from being saved, since that already
+      // happened above, and any failure here is swallowed silently.
+      try {
+        const res = await fetch('/api/agents/review-intelligence/check', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ reviewId: newReview.id, rating, body }),
+        })
+        if (!res.ok) console.error('Review intelligence check returned', res.status)
+      } catch (err) {
+        console.error('Review intelligence check failed to reach the server:', err)
+      }
     }
 
     setReviewing(null)

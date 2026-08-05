@@ -13,6 +13,7 @@ import { CATEGORIES, CITIES } from '@/lib/constants'
 import { Button } from '@/components/ui/Button'
 import { Card } from '@/components/ui/Card'
 import { StepDots } from '@/components/ui/StepDots'
+import { LocationMap } from '@/components/shared/LocationMap'
 
 const STEP_LABELS = ['Basics', 'Location', 'Details', 'Review']
 
@@ -353,6 +354,9 @@ export default function OnboardingPage() {
                     </p>
                     {placeMeta.hours && (
                       <p className="text-xs text-merqt-text-muted">{placeMeta.hours.join(' · ')}</p>
+                    )}
+                    {placeMeta.lat != null && placeMeta.lng != null && (
+                      <LocationMap lat={placeMeta.lat} lng={placeMeta.lng} address={address} />
                     )}
                     <p className="text-xs text-merqt-text-muted">Address and phone below have been filled in - you can still edit them.</p>
                     <button

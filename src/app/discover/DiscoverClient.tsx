@@ -47,6 +47,7 @@ export function DiscoverClient({ sellers, initialRequests }: { sellers: any[]; i
   const [location, setLocation] = useState('All locations')
   const [sort, setSort] = useState<Sort>('recommended')
   const [verifiedOnly, setVerifiedOnly] = useState(false)
+  const [availableNowOnly, setAvailableNowOnly] = useState(false)
 
   const [ownUserId, setOwnUserId] = useState<string | null>(null)
 
@@ -172,6 +173,7 @@ export function DiscoverClient({ sellers, initialRequests }: { sellers: any[]; i
       const matchesCategory = category === 'All' || s.category === category
       const matchesLocation = location === 'All locations' || s.city === location
       const matchesVerified = !verifiedOnly || s.verified
+      const matchesAvailableNow = !availableNowOnly || s.available_now
       const matchesRadius = s.distanceKm === null || s.distanceKm <= radiusKm
 
       if (nlResult) {
@@ -183,7 +185,7 @@ export function DiscoverClient({ sellers, initialRequests }: { sellers: any[]; i
             s.category.toLowerCase().includes(k.toLowerCase()) ||
             (s.bio && s.bio.toLowerCase().includes(k.toLowerCase()))
           )
-        return matchesCategory && matchesLocation && matchesVerified && matchesRadius && matchesNlCity && matchesNlKeywords
+        return matchesCategory && matchesLocation && matchesVerified && matchesAvailableNow && matchesRadius && matchesNlCity && matchesNlKeywords
       }
 
       const q = search.toLowerCase().trim()
@@ -193,7 +195,7 @@ export function DiscoverClient({ sellers, initialRequests }: { sellers: any[]; i
         s.category.toLowerCase().includes(q) ||
         s.city.toLowerCase().includes(q) ||
         (s.bio && s.bio.toLowerCase().includes(q))
-      return matchesCategory && matchesLocation && matchesVerified && matchesRadius && matchesSearch
+      return matchesCategory && matchesLocation && matchesVerified && matchesAvailableNow && matchesRadius && matchesSearch
     })
 
     return list.slice().sort((a, b) => {
@@ -206,7 +208,7 @@ export function DiscoverClient({ sellers, initialRequests }: { sellers: any[]; i
       }
       return 0
     })
-  }, [sellersWithDistance, category, location, verifiedOnly, radiusKm, nlResult, search, sort])
+  }, [sellersWithDistance, category, location, verifiedOnly, availableNowOnly, radiusKm, nlResult, search, sort])
 
   return (
     <div className="min-h-screen bg-merqt-bg py-8 px-5">
@@ -466,6 +468,11 @@ export function DiscoverClient({ sellers, initialRequests }: { sellers: any[]; i
                 <input type="checkbox" checked={verifiedOnly} onChange={(e) => setVerifiedOnly(e.target.checked)} />
                 Verified only
               </label>
+
+              <label className="flex items-center gap-1.5 px-3 py-1.5 rounded-pill border border-merqt-border bg-merqt-surface text-xs text-merqt-text cursor-pointer whitespace-nowrap">
+                <input type="checkbox" checked={availableNowOnly} onChange={(e) => setAvailableNowOnly(e.target.checked)} />
+                Available now
+              </label>
             </div>
 
             <p className="text-sm text-merqt-text-muted mb-3">
@@ -484,7 +491,14 @@ export function DiscoverClient({ sellers, initialRequests }: { sellers: any[]; i
                   return (
                     <Link key={s.id} href={'/@' + s.slug}>
                       <Card className="p-4 h-full hover:border-merqt-indigo transition-colors cursor-pointer">
-                        <Avatar src={s.logo_url} name={s.business_name} size={44} shape="square" className="mb-3" />
+                        <div className="flex items-start justify-between mb-3">
+                          <Avatar src={s.logo_url} name={s.business_name} size={44} shape="square" />
+                          {s.available_now && (
+                            <span className="text-[10px] font-bold px-2 py-0.5 rounded-pill bg-merqt-success-soft text-merqt-success-dark whitespace-nowrap">
+                              Available now
+                            </span>
+                          )}
+                        </div>
 
                         <p className="font-semibold text-[15px] mb-0.5">{s.business_name}</p>
                         <p className="text-xs text-merqt-text-muted mb-2">{s.category} · {s.city}</p>

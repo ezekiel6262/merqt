@@ -34,6 +34,7 @@ export default function Home() {
   const [loading, setLoading] = useState(true)
   const [requests, setRequests] = useState<any[]>([])
   const [posts, setPosts] = useState<any[]>([])
+  const [postCandidates, setPostCandidates] = useState<any[]>([])
   const [sellers, setSellers] = useState<any[]>([])
   const [nearbySellerCandidates, setNearbySellerCandidates] = useState<any[]>([])
   const [nearbyUserCandidates, setNearbyUserCandidates] = useState<any[]>([])
@@ -56,8 +57,8 @@ export default function Home() {
     const [{ data: requestRows }, { data: postRows }, { data: sellerRows }, { data: nearbySellerRows }, { data: nearbyUserRows }] = await Promise.all([
       supabase.from('buyer_requests').select('*, buyer:users(name, avatar_url, slug)').eq('status', 'open').order('created_at', { ascending: false }).limit(4),
       supabase.from('posts')
-        .select('*, author:users(name, avatar_url, slug), seller:sellers(business_name, slug, logo_url), original:posts!repost_of_post_id(*, author:users(name, avatar_url, slug), seller:sellers(business_name, slug, logo_url))')
-        .order('created_at', { ascending: false }).limit(8),
+        .select('*, author:users(name, avatar_url, slug), seller:sellers(business_name, slug, logo_url, category), original:posts!repost_of_post_id(*, author:users(name, avatar_url, slug), seller:sellers(business_name, slug, logo_url, category))')
+        .order('created_at', { ascending: false }).limit(20),
       supabase.from('sellers').select('*').is('deactivated_at', null).order('rating', { ascending: false }).limit(4),
       supabase.from('sellers').select('id, business_name, slug, logo_url, category, city, rating, order_count, latitude, longitude')
         .is('deactivated_at', null).not('latitude', 'is', null).limit(100),
@@ -65,7 +66,8 @@ export default function Home() {
         .eq('location_visible', true).not('latitude', 'is', null).limit(100),
     ])
     setRequests(requestRows ?? [])
-    setPosts(postRows ?? [])
+    setPostCandidates(postRows ?? [])
+    setPosts((postRows ?? []).slice(0, 8))
     setSellers(sellerRows ?? [])
     setNearbySellerCandidates(nearbySellerRows ?? [])
     setNearbyUserCandidates(nearbyUserRows ?? [])
@@ -91,6 +93,53 @@ export default function Home() {
     }
     loadOwnUserId()
   }, [user])
+
+  useEffect(() => {
+    async function rerankFeed() {
+      if (!ownUserId || postCandidates.length < 4) return
+
+      const interestSellerIds = Array.from(new Set([...Array.from(followedSellerIds), ...Array.from(ownSellerIds)]))
+      let followedCategories: string[] = []
+      let ownCategory: string | null = null
+      if (interestSellerIds.length > 0) {
+        const { data: interestSellers } = await supabase
+          .from('sellers').select('id, category').in('id', interestSellerIds)
+        followedCategories = Array.from(new Set(
+          (interestSellers ?? []).filter((s) => followedSellerIds.has(s.id)).map((s) => s.category)
+        ))
+        ownCategory = (interestSellers ?? []).find((s) => ownSellerIds.has(s.id))?.category ?? null
+      }
+
+      try {
+        const res = await fetch('/api/agents/feed/rerank', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            posts: postCandidates.map((p) => {
+              const displayPost = p.repost_of_post_id && p.original ? p.original : p
+              return {
+                id: p.id,
+                isSeller: !!displayPost.seller_id,
+                category: displayPost.seller?.category ?? null,
+                hoursAgo: Math.round((Date.now() - new Date(p.created_at).getTime()) / (60 * 60 * 1000)),
+                excerpt: (displayPost.text ?? '').slice(0, 140),
+              }
+            }),
+            interests: { followedCategories, ownCategory },
+          }),
+        })
+        const data = await res.json()
+        if (Array.isArray(data.order) && data.order.length > 0) {
+          const byId = new Map(postCandidates.map((p) => [p.id, p]))
+          const reordered = data.order.map((id: string) => byId.get(id)).filter(Boolean)
+          if (reordered.length > 0) setPosts(reordered.slice(0, 8))
+        }
+      } catch {
+        // Fails open - feed just stays in the recency order already showing.
+      }
+    }
+    rerankFeed()
+  }, [ownUserId, postCandidates, followedSellerIds, ownSellerIds])
 
   const nearbySellers = useMemo(() => {
     if (!myLocation) return []

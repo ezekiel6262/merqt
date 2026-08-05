@@ -5,6 +5,8 @@ import { logAgentAction } from '@/lib/agents/logAgentAction'
 import { createAdminClient } from '@/lib/supabase/admin'
 
 export async function POST(req: Request) {
+  console.log('review-intelligence/check: request received')
+
   const { userId } = auth()
   if (!userId) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
 
