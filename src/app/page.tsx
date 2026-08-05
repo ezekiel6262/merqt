@@ -14,6 +14,7 @@ import { Button } from '@/components/ui/Button'
 import { Card } from '@/components/ui/Card'
 import { Avatar } from '@/components/ui/Avatar'
 import { PostSocialBar } from '@/components/shared/PostSocialBar'
+import { PostOwnerControls } from '@/components/shared/PostOwnerControls'
 
 function timeAgoShort(dateStr: string) {
   const hours = Math.floor((Date.now() - new Date(dateStr).getTime()) / (60 * 60 * 1000))
@@ -303,7 +304,9 @@ export default function Home() {
                         Business
                       </span>
                     )}
-                    <span className="text-xs text-merqt-text-muted">{timeAgoShort(displayPost.created_at)}</span>
+                    <span className="text-xs text-merqt-text-muted">
+                      {timeAgoShort(displayPost.created_at)}{displayPost.edited_at && ' · edited'}
+                    </span>
                     <div className="flex-1" />
                     {!isOwnPost && (isSeller ? displayPost.seller_id : displayPost.author_user_id) && (
                       <button
@@ -317,6 +320,7 @@ export default function Home() {
                   <p className="text-sm leading-relaxed mb-2">{displayPost.text}</p>
                   {displayPost.image_url && <img src={displayPost.image_url} alt="" className="w-full rounded object-cover max-h-72" />}
                   <PostSocialBar postId={displayPost.id} shareUrl="/network" onReposted={loadHome} isOwnPost={isOwnPost} />
+                  <PostOwnerControls post={displayPost} isOwnPost={isOwnPost} onChanged={loadHome} />
                 </Card>
               )
             })}

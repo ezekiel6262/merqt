@@ -82,8 +82,7 @@ export function Navbar() {
 
         <Link href="/" className="flex items-center gap-2 font-serif text-xl font-semibold text-merqt-indigo flex-shrink-0">
           {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src="/logo-mark.svg" alt="" width={28} height={28} className="flex-shrink-0" />
-          <span className="hidden sm:inline">Merqt</span>
+          <img src="/logo-mark.svg" alt="Merqt" width={28} height={28} className="flex-shrink-0" />
         </Link>
 
         <HeaderSearch className="flex-1 min-w-0 sm:max-w-xs" />

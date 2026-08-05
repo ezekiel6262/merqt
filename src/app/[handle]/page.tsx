@@ -1,6 +1,7 @@
 import { notFound } from 'next/navigation'
 import { createClient } from '@/lib/supabase/server'
 import { computeExtendedBadgeSignals } from '@/lib/sellerStats'
+import { Card } from '@/components/ui/Card'
 import { ProfileClient } from './ProfileClient'
 
 export default async function ProfilePage({
@@ -21,6 +22,16 @@ export default async function ProfilePage({
     .single()
 
   if (!seller) notFound()
+
+  if (seller.deactivated_at) {
+    return (
+      <div className="min-h-screen bg-merqt-bg py-8 px-5 flex items-center justify-center">
+        <Card className="p-6 max-w-sm text-center">
+          <p className="text-sm text-merqt-text-muted">This business is no longer active on Merqt.</p>
+        </Card>
+      </div>
+    )
+  }
 
   const { data: reviews } = await supabase
     .from('reviews')

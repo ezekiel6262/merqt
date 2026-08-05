@@ -24,6 +24,7 @@ export default async function OrderPage({
     .from('sellers')
     .select('*')
     .eq('id', product.seller_id)
+    .is('deactivated_at', null)
     .single()
 
   if (!seller) notFound()

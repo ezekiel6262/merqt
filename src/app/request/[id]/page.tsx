@@ -22,6 +22,7 @@ export default async function RequestPage({
     .from('sellers')
     .select('*')
     .eq('id', service.seller_id)
+    .is('deactivated_at', null)
     .single()
 
   if (!seller) notFound()

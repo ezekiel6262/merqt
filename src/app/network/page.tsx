@@ -13,6 +13,7 @@ import { Button } from '@/components/ui/Button'
 import { Card } from '@/components/ui/Card'
 import { Avatar } from '@/components/ui/Avatar'
 import { PostSocialBar } from '@/components/shared/PostSocialBar'
+import { PostOwnerControls } from '@/components/shared/PostOwnerControls'
 
 function timeAgoShort(dateStr: string) {
   const ms = Date.now() - new Date(dateStr).getTime()
@@ -322,7 +323,9 @@ export default function NetworkPage() {
                               </span>
                             )}
                           </div>
-                          <div className="text-xs text-merqt-text-muted">{timeAgoShort(displayPost.created_at)}</div>
+                          <div className="text-xs text-merqt-text-muted">
+                            {timeAgoShort(displayPost.created_at)}{displayPost.edited_at && ' · edited'}
+                          </div>
                         </div>
                       </Link>
                     ) : (
@@ -337,7 +340,9 @@ export default function NetworkPage() {
                               </span>
                             )}
                           </div>
-                          <div className="text-xs text-merqt-text-muted">{timeAgoShort(displayPost.created_at)}</div>
+                          <div className="text-xs text-merqt-text-muted">
+                            {timeAgoShort(displayPost.created_at)}{displayPost.edited_at && ' · edited'}
+                          </div>
                         </div>
                       </div>
                     )}
@@ -363,6 +368,7 @@ export default function NetworkPage() {
                     <img src={displayPost.image_url} alt="" className="w-full rounded object-cover max-h-96" />
                   )}
                   <PostSocialBar postId={displayPost.id} shareUrl="/network" onReposted={loadFeed} isOwnPost={isOwnPost} />
+                  <PostOwnerControls post={displayPost} isOwnPost={isOwnPost} onChanged={loadFeed} />
                 </Card>
               )
             })}

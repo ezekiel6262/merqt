@@ -32,6 +32,26 @@ export function UserProfileClient({
   const [listModal, setListModal] = useState<'followers' | 'following' | null>(null)
   const [listItems, setListItems] = useState<any[]>([])
   const [listLoading, setListLoading] = useState(false)
+  const [reviewsGiven, setReviewsGiven] = useState<any[]>([])
+
+  // profileUser.order_count is a denormalized column (kept in sync by a DB
+  // trigger) rather than a live count query, because `orders` RLS only
+  // allows the buyer or seller involved to read a given row - a live count
+  // from another viewer's session would always come back 0.
+  const orderCount = profileUser.order_count ?? 0
+
+  useEffect(() => {
+    async function loadStats() {
+      const { data: reviews } = await supabase
+        .from('reviews')
+        .select('*, seller:sellers(business_name, slug)')
+        .eq('buyer_id', profileUser.id)
+        .order('created_at', { ascending: false })
+        .limit(5)
+      setReviewsGiven(reviews ?? [])
+    }
+    loadStats()
+  }, [profileUser.id, supabase])
 
   useEffect(() => {
     async function loadCounts() {
@@ -141,14 +161,22 @@ export function UserProfileClient({
                     On Merqt since {timeAgo(profileUser.created_at)}
                   </div>
                   <div className="flex gap-4">
-                    <button type="button" onClick={() => openList('followers')} className="text-sm">
-                      <span className="font-semibold text-merqt-text">{followerCount}</span>{' '}
-                      <span className="text-merqt-text-muted">Followers</span>
-                    </button>
-                    <button type="button" onClick={() => openList('following')} className="text-sm">
-                      <span className="font-semibold text-merqt-text">{followingCount}</span>{' '}
-                      <span className="text-merqt-text-muted">Following</span>
-                    </button>
+                    <div className="text-sm">
+                      <span className="font-semibold text-merqt-text">{orderCount}</span>{' '}
+                      <span className="text-merqt-text-muted">Orders on Merqt</span>
+                    </div>
+                    {(isOwnProfile || profileUser.network_visible) && (
+                      <>
+                        <button type="button" onClick={() => openList('followers')} className="text-sm">
+                          <span className="font-semibold text-merqt-text">{followerCount}</span>{' '}
+                          <span className="text-merqt-text-muted">Followers</span>
+                        </button>
+                        <button type="button" onClick={() => openList('following')} className="text-sm">
+                          <span className="font-semibold text-merqt-text">{followingCount}</span>{' '}
+                          <span className="text-merqt-text-muted">Following</span>
+                        </button>
+                      </>
+                    )}
                   </div>
                 </div>
               </div>
@@ -175,6 +203,29 @@ export function UserProfileClient({
               <p className="text-[14.5px] leading-relaxed text-merqt-text border-t border-merqt-border pt-4">
                 {profileUser.bio}
               </p>
+            )}
+
+            {reviewsGiven.length > 0 && (
+              <div className="border-t border-merqt-border pt-4 mt-4">
+                <p className="text-sm font-semibold mb-2.5">Reviews left for sellers</p>
+                <div className="space-y-2.5">
+                  {reviewsGiven.map((r) => (
+                    <div key={r.id} className="text-sm">
+                      <div className="flex items-center gap-1.5 mb-0.5">
+                        {[1, 2, 3, 4, 5].map((star) => (
+                          <span key={star} className={star <= r.rating ? 'text-merqt-ochre-dark' : 'text-merqt-border'}>★</span>
+                        ))}
+                        {r.seller?.slug && (
+                          <Link href={`/@${r.seller.slug}`} className="text-xs font-semibold text-merqt-indigo ml-1">
+                            {r.seller.business_name}
+                          </Link>
+                        )}
+                      </div>
+                      {r.body && <p className="text-[13.5px] text-merqt-text-muted">{r.body}</p>}
+                    </div>
+                  ))}
+                </div>
+              </div>
             )}
           </div>
         </div>

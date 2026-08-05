@@ -27,6 +27,7 @@ export default function ProfileSettingsPage() {
   const [coverPhotoUrl, setCoverPhotoUrl] = useState('')
   const [nameChangedAt, setNameChangedAt] = useState<string | null>(null)
   const [slugChangedAt, setSlugChangedAt] = useState<string | null>(null)
+  const [networkVisible, setNetworkVisible] = useState(false)
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState('')
   const [saved, setSaved] = useState(false)
@@ -53,6 +54,7 @@ export default function ProfileSettingsPage() {
       setCoverPhotoUrl(data?.cover_photo_url ?? '')
       setNameChangedAt(data?.name_changed_at ?? null)
       setSlugChangedAt(data?.slug_changed_at ?? null)
+      setNetworkVisible(!!data?.network_visible)
       setLoaded(true)
     }
     load()
@@ -72,6 +74,7 @@ export default function ProfileSettingsPage() {
           slug: slug.trim() ? makeSlug(slug) : null,
           avatar_url: avatarUrl || null,
           cover_photo_url: coverPhotoUrl || null,
+          network_visible: networkVisible,
         })
         .eq('id', userId)
 
@@ -193,6 +196,15 @@ export default function ProfileSettingsPage() {
               placeholder="A little about you..."
             />
           </div>
+
+          <label className="flex items-center gap-2 text-sm">
+            <input
+              type="checkbox"
+              checked={networkVisible}
+              onChange={(e) => setNetworkVisible(e.target.checked)}
+            />
+            Show my followers and following on my public profile
+          </label>
 
           {error && <p className="text-sm text-merqt-ochre-dark">{error}</p>}
           {saved && !error && <p className="text-sm text-merqt-success-dark">Saved.</p>}

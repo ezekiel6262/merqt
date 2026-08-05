@@ -9,6 +9,7 @@ export default async function DiscoverPage() {
   const { data: sellers } = await supabase
     .from('sellers')
     .select('*')
+    .is('deactivated_at', null)
     .order('rating', { ascending: false })
 
   const { data: requests } = await supabase

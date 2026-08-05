@@ -6,6 +6,7 @@ import { useSupabaseClient } from '@/lib/supabase/client'
 import Link from 'next/link'
 import { formatNaira } from '@/lib/format'
 import { makeSlug } from '@/lib/slug'
+import { CATEGORIES, CITIES } from '@/lib/constants'
 import { resolveActiveSellerId, setStoredActiveSellerId } from '@/lib/activeSeller'
 import { Button } from '@/components/ui/Button'
 import { Card } from '@/components/ui/Card'
@@ -39,11 +40,18 @@ export default function DashboardPage() {
 
   const [bizName, setBizName] = useState('')
   const [bizSlug, setBizSlug] = useState('')
+  const [bizBio, setBizBio] = useState('')
+  const [bizCategory, setBizCategory] = useState('')
+  const [bizCity, setBizCity] = useState('')
   const [bizSaving, setBizSaving] = useState(false)
   const [bizError, setBizError] = useState('')
   const [bizSaved, setBizSaved] = useState(false)
   const [editingBiz, setEditingBiz] = useState(false)
   const [showEditConsent, setShowEditConsent] = useState(false)
+
+  const [deactivating, setDeactivating] = useState(false)
+  const [deactivateError, setDeactivateError] = useState('')
+  const [showDeactivateConfirm, setShowDeactivateConfirm] = useState(false)
 
   function cooldownDaysLeft(changedAt: string | null | undefined): number {
     if (!changedAt) return 0
@@ -62,7 +70,13 @@ export default function DashboardPage() {
     try {
       const { error: updateErr } = await supabase
         .from('sellers')
-        .update({ business_name: bizName.trim(), slug: makeSlug(bizSlug) })
+        .update({
+          business_name: bizName.trim(),
+          slug: makeSlug(bizSlug),
+          bio: bizBio.trim() || null,
+          category: bizCategory,
+          city: bizCity,
+        })
         .eq('id', seller.id)
 
       if (updateErr) {
@@ -82,8 +96,30 @@ export default function DashboardPage() {
   function cancelEditBiz() {
     setBizName(seller?.business_name ?? '')
     setBizSlug(seller?.slug ?? '')
+    setBizBio(seller?.bio ?? '')
+    setBizCategory(seller?.category ?? '')
+    setBizCity(seller?.city ?? '')
     setBizError('')
     setEditingBiz(false)
+  }
+
+  async function toggleDeactivate() {
+    if (!seller) return
+    setDeactivating(true)
+    setDeactivateError('')
+    try {
+      const { error: updateErr } = await supabase
+        .from('sellers')
+        .update({ deactivated_at: seller.deactivated_at ? null : new Date().toISOString() })
+        .eq('id', seller.id)
+      if (updateErr) throw updateErr
+      await loadData()
+      setShowDeactivateConfirm(false)
+    } catch (err: any) {
+      setDeactivateError(err.message ?? 'Something went wrong')
+    } finally {
+      setDeactivating(false)
+    }
   }
 
   async function loadProducts(sellerId: string) {
@@ -112,6 +148,9 @@ export default function DashboardPage() {
     if (activeSeller) {
       setBizName(activeSeller.business_name ?? '')
       setBizSlug(activeSeller.slug ?? '')
+      setBizBio(activeSeller.bio ?? '')
+      setBizCategory(activeSeller.category ?? '')
+      setBizCity(activeSeller.city ?? '')
       await loadProducts(activeSeller.id)
     } else {
       setProducts([])
@@ -129,6 +168,9 @@ export default function DashboardPage() {
     const next = sellers.find((s) => s.id === id)
     setBizName(next?.business_name ?? '')
     setBizSlug(next?.slug ?? '')
+    setBizBio(next?.bio ?? '')
+    setBizCategory(next?.category ?? '')
+    setBizCity(next?.city ?? '')
     loadProducts(id)
   }
 
@@ -336,9 +378,13 @@ export default function DashboardPage() {
                   className="w-full border border-merqt-border rounded px-3 py-2 text-sm outline-none focus:border-merqt-indigo disabled:bg-merqt-bg disabled:text-merqt-text-muted"
                   value={bizName}
                   onChange={(e) => setBizName(e.target.value)}
-                  disabled={bizNameDaysLeft > 0}
+                  disabled={seller.verified || bizNameDaysLeft > 0}
                 />
-                {bizNameDaysLeft > 0 && (
+                {seller.verified ? (
+                  <p className="text-xs text-merqt-text-muted mt-1">
+                    Verified businesses can&apos;t change their name - contact support if you need this changed.
+                  </p>
+                ) : bizNameDaysLeft > 0 && (
                   <p className="text-xs text-merqt-text-muted mt-1">
                     To help prevent impersonation, you can change your business name once every 30 days
                     (and not while an order is active or disputed). You can change it again in {bizNameDaysLeft} day{bizNameDaysLeft === 1 ? '' : 's'}.
@@ -351,14 +397,48 @@ export default function DashboardPage() {
                   className="w-full border border-merqt-border rounded px-3 py-2 text-sm outline-none focus:border-merqt-indigo disabled:bg-merqt-bg disabled:text-merqt-text-muted"
                   value={bizSlug}
                   onChange={(e) => setBizSlug(e.target.value)}
-                  disabled={bizSlugDaysLeft > 0}
+                  disabled={seller.verified || bizSlugDaysLeft > 0}
                 />
                 {bizSlug.trim() && <p className="text-xs text-merqt-text-muted mt-1">Your link: merqt.com/@{makeSlug(bizSlug)}</p>}
-                {bizSlugDaysLeft > 0 && (
+                {!seller.verified && bizSlugDaysLeft > 0 && (
                   <p className="text-xs text-merqt-text-muted mt-1">
                     You can change your business link again in {bizSlugDaysLeft} day{bizSlugDaysLeft === 1 ? '' : 's'}.
                   </p>
                 )}
+              </div>
+              <div>
+                <label className="block text-xs font-semibold mb-1">Category</label>
+                <select
+                  className="w-full border border-merqt-border rounded px-3 py-2 text-sm outline-none focus:border-merqt-indigo"
+                  value={bizCategory}
+                  onChange={(e) => setBizCategory(e.target.value)}
+                >
+                  {CATEGORIES.map((c) => (
+                    <option key={c} value={c}>{c}</option>
+                  ))}
+                </select>
+              </div>
+              <div>
+                <label className="block text-xs font-semibold mb-1">City</label>
+                <select
+                  className="w-full border border-merqt-border rounded px-3 py-2 text-sm outline-none focus:border-merqt-indigo"
+                  value={bizCity}
+                  onChange={(e) => setBizCity(e.target.value)}
+                >
+                  {CITIES.map((c) => (
+                    <option key={c} value={c}>{c}</option>
+                  ))}
+                </select>
+              </div>
+              <div>
+                <label className="block text-xs font-semibold mb-1">Bio</label>
+                <textarea
+                  className="w-full border border-merqt-border rounded px-3 py-2 text-sm resize-none outline-none focus:border-merqt-indigo"
+                  rows={3}
+                  value={bizBio}
+                  onChange={(e) => setBizBio(e.target.value)}
+                  placeholder="Tell buyers what you sell..."
+                />
               </div>
               {bizError && <p className="text-xs text-merqt-ochre-dark">{bizError}</p>}
               <div className="flex gap-2">
@@ -368,7 +448,15 @@ export default function DashboardPage() {
                 <Button
                   variant="primary"
                   size="sm"
-                  disabled={bizSaving || !bizName.trim() || (bizName === seller.business_name && bizSlug === seller.slug)}
+                  disabled={
+                    bizSaving ||
+                    !bizName.trim() ||
+                    (bizName === seller.business_name &&
+                      bizSlug === seller.slug &&
+                      bizBio === (seller.bio ?? '') &&
+                      bizCategory === seller.category &&
+                      bizCity === seller.city)
+                  }
                   onClick={saveBusinessProfile}
                 >
                   {bizSaving ? 'Saving...' : 'Save changes'}
@@ -421,6 +509,57 @@ export default function DashboardPage() {
           <Link href={`/@${seller.slug}`} className="text-[13.5px] font-semibold text-merqt-indigo">View Merqt profile →</Link>
           <Link href={`/@${seller.slug}/marketplace`} className="text-[13.5px] font-semibold text-merqt-indigo">View marketplace page →</Link>
         </div>
+
+        {seller.deactivated_at ? (
+          <Card className="p-3.5 mb-5 border-merqt-ochre-dark">
+            <p className="text-sm font-semibold mb-1">Your business is deactivated</p>
+            <p className="text-xs text-merqt-text-muted mb-2.5">It's hidden from Discover and your public profile shows as no longer active. Reactivating brings it back exactly as it was.</p>
+            {deactivateError && <p className="text-xs text-merqt-ochre-dark mb-2">{deactivateError}</p>}
+            <Button variant="primary" size="sm" disabled={deactivating} onClick={toggleDeactivate}>
+              {deactivating ? 'Reactivating...' : 'Reactivate business'}
+            </Button>
+          </Card>
+        ) : seller.verified ? (
+          <Card className="p-3.5 mb-5">
+            <p className="text-sm font-semibold mb-1">Deactivate business</p>
+            <p className="text-xs text-merqt-text-muted">Verified businesses can&apos;t be deactivated - contact support if you need this.</p>
+          </Card>
+        ) : (
+          <Card className="p-3.5 mb-5">
+            <p className="text-sm font-semibold mb-1">Deactivate business</p>
+            <p className="text-xs text-merqt-text-muted mb-2.5">Hides your business from Discover and shows it as no longer active on your profile. Reversible - you can reactivate any time.</p>
+            {deactivateError && <p className="text-xs text-merqt-ochre-dark mb-2">{deactivateError}</p>}
+            <Button variant="ghost" size="sm" onClick={() => setShowDeactivateConfirm(true)}>
+              Deactivate business
+            </Button>
+          </Card>
+        )}
+
+        {showDeactivateConfirm && (
+          <div
+            className="fixed inset-0 z-50 bg-black/40 flex items-center justify-center p-4"
+            onClick={() => setShowDeactivateConfirm(false)}
+          >
+            <div
+              className="bg-merqt-surface border border-merqt-border rounded-card w-full max-w-sm p-5"
+              onClick={(e) => e.stopPropagation()}
+            >
+              <h2 className="font-serif text-lg font-semibold text-merqt-text mb-2">Deactivate {seller.business_name}?</h2>
+              <p className="text-sm text-merqt-text-muted mb-4 leading-relaxed">
+                Your business will be hidden from Discover and buyers won&apos;t be able to place new orders or requests.
+                You can reactivate it any time. This is blocked if you have an active order or open dispute.
+              </p>
+              <div className="flex gap-2">
+                <Button variant="ghost" className="flex-1" onClick={() => setShowDeactivateConfirm(false)}>
+                  Cancel
+                </Button>
+                <Button variant="primary" className="flex-1" disabled={deactivating} onClick={toggleDeactivate}>
+                  {deactivating ? 'Deactivating...' : 'Deactivate'}
+                </Button>
+              </div>
+            </div>
+          </div>
+        )}
 
         <Card className="p-3.5 mb-5">
           <label className="flex items-center gap-2 text-sm">
