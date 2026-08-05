@@ -8,7 +8,7 @@ import { useUser } from '@clerk/nextjs'
 import { useSupabaseClient } from '@/lib/supabase/client'
 import { ensureUserRow } from '@/lib/ensureUser'
 import { resolveActiveSellerId } from '@/lib/activeSeller'
-import { urgencyClasses, urgencyLabel, respondToRequest } from '@/lib/requests'
+import { urgencyClasses, urgencyLabel, respondToRequest, isRequestTerminal, cancelRequest } from '@/lib/requests'
 import { formatNaira } from '@/lib/format'
 import { Button } from '@/components/ui/Button'
 import { Card } from '@/components/ui/Card'
@@ -22,6 +22,9 @@ export function RequestDetailClient({ request }: { request: any }) {
   const [ownUserId, setOwnUserId] = useState<string | null>(null)
   const [responding, setResponding] = useState(false)
   const [claimed, setClaimed] = useState(request.status !== 'open')
+  const [status, setStatus] = useState(request.status)
+  const [confirmingCancel, setConfirmingCancel] = useState(false)
+  const [cancelling, setCancelling] = useState(false)
 
   useEffect(() => {
     async function loadOwnUserId() {
@@ -49,6 +52,17 @@ export function RequestDetailClient({ request }: { request: any }) {
       }
     } finally {
       setResponding(false)
+    }
+  }
+
+  async function cancel() {
+    setCancelling(true)
+    try {
+      const ok = await cancelRequest(supabase, request.id)
+      if (ok) setStatus('cancelled')
+    } finally {
+      setCancelling(false)
+      setConfirmingCancel(false)
     }
   }
 
@@ -108,7 +122,33 @@ export function RequestDetailClient({ request }: { request: any }) {
           </div>
 
           {isOwnRequest ? (
-            <span className="text-sm text-merqt-text-muted">This is your request</span>
+            <div>
+              {status === 'cancelled' ? (
+                <span className="text-sm text-merqt-text-muted">You cancelled this request</span>
+              ) : confirmingCancel ? (
+                <div className="flex items-center gap-2.5">
+                  <span className="text-sm text-merqt-text-muted">Cancel this request?</span>
+                  <button onClick={() => setConfirmingCancel(false)}
+                    className="border border-merqt-border rounded px-3 py-1.5 text-xs font-semibold text-merqt-text">
+                    Keep it
+                  </button>
+                  <button onClick={cancel} disabled={cancelling}
+                    className="bg-merqt-ochre-dark text-merqt-surface rounded px-3 py-1.5 text-xs font-semibold disabled:opacity-50">
+                    {cancelling ? 'Cancelling...' : 'Yes, cancel'}
+                  </button>
+                </div>
+              ) : (
+                <div className="flex items-center gap-3">
+                  <span className="text-sm text-merqt-text-muted">This is your request</span>
+                  {!isRequestTerminal(status) && (
+                    <button onClick={() => setConfirmingCancel(true)}
+                      className="border border-merqt-border rounded px-3 py-1.5 text-xs font-semibold text-merqt-text-muted">
+                      Cancel request
+                    </button>
+                  )}
+                </div>
+              )}
+            </div>
           ) : claimed ? (
             <span className="text-sm text-merqt-text-muted">This request has already been claimed by another seller</span>
           ) : (

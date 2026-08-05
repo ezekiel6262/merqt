@@ -17,6 +17,15 @@ export function urgencyLabel(urgency: string) {
   return URGENCY_OPTIONS.find((u) => u.value === urgency)?.label ?? urgency
 }
 
+export function isRequestTerminal(status: string) {
+  return status === 'completed' || status === 'cancelled'
+}
+
+export async function cancelRequest(supabase: SupabaseClient, requestId: string) {
+  const { error } = await supabase.from('buyer_requests').update({ status: 'cancelled' }).eq('id', requestId)
+  return !error
+}
+
 // Seller claims an open buyer request: marks it responded (first responder
 // wins - the update is a no-op if another seller already claimed it), then
 // starts (or reuses) a conversation with the buyer and sends a greeting.

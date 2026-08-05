@@ -429,7 +429,7 @@ export default function SellerOrdersPage() {
                       <div className="flex-1">
                         <div className="flex items-center gap-2 mb-1.5 flex-wrap">
                           <TypeTag label="Buyer request" kind="service" />
-                          <StatusPill label={r.status} />
+                          <StatusPill label={r.status} cancelled={r.status === 'cancelled'} />
                         </div>
                         <p className="font-semibold text-sm">{r.description}</p>
                         <p className="text-xs text-merqt-text-muted">From {r.buyer?.name || 'a buyer'}</p>
@@ -447,6 +447,9 @@ export default function SellerOrdersPage() {
                     )}
                     {isDone && (
                       <p className="text-center text-sm text-merqt-success-dark font-semibold">Completed</p>
+                    )}
+                    {r.status === 'cancelled' && (
+                      <p className="text-center text-sm text-merqt-text-muted font-semibold">Cancelled by the buyer</p>
                     )}
                   </Card>
                 )

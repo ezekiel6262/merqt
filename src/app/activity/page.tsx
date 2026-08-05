@@ -14,6 +14,7 @@ import { Card } from '@/components/ui/Card'
 import { Skeleton } from '@/components/ui/Skeleton'
 import { StatusPill, TypeTag } from '@/components/ui/StatusPill'
 import { Avatar } from '@/components/ui/Avatar'
+import { isRequestTerminal, cancelRequest, urgencyClasses, urgencyLabel } from '@/lib/requests'
 
 const CANCEL_REASONS = ['Changed my mind', 'Found another seller', 'No longer needed', 'Other']
 
@@ -40,7 +41,10 @@ function ActivityInner() {
 
   const [orders, setOrders] = useState<any[]>([])
   const [offers, setOffers] = useState<any[]>([])
+  const [requests, setRequests] = useState<any[]>([])
   const [loading, setLoading] = useState(true)
+  const [confirmingCancelRequestId, setConfirmingCancelRequestId] = useState<string | null>(null)
+  const [cancellingRequestId, setCancellingRequestId] = useState<string | null>(null)
   const [reviewing, setReviewing] = useState<string | null>(null)
   const [rating, setRating] = useState(5)
   const [body, setBody] = useState('')
@@ -83,7 +87,26 @@ function ActivityInner() {
       .order('created_at', { ascending: false })
 
     setOffers(offerRows ?? [])
+
+    const { data: requestRows } = await supabase
+      .from('buyer_requests')
+      .select('*, respondingSeller:sellers(business_name, slug)')
+      .eq('buyer_id', userRow.id)
+      .order('created_at', { ascending: false })
+
+    setRequests(requestRows ?? [])
     setLoading(false)
+  }
+
+  async function cancelOwnRequest(requestId: string) {
+    setCancellingRequestId(requestId)
+    try {
+      await cancelRequest(supabase, requestId)
+      loadActivity()
+    } finally {
+      setCancellingRequestId(null)
+      setConfirmingCancelRequestId(null)
+    }
   }
 
   async function loadConversations() {
@@ -286,6 +309,58 @@ function ActivityInner() {
 
         {tab === 'orders' && (
           <>
+            {requests.length > 0 && (
+              <>
+                <h2 className="font-serif text-lg font-semibold text-merqt-text mb-3.5">Your requests</h2>
+                <div className="flex flex-col gap-3.5 mb-7">
+                  {requests.map((r) => (
+                    <Card key={r.id} className="p-4">
+                      <div className="flex justify-between items-start mb-2 gap-3">
+                        <div className="flex-1">
+                          <div className="flex items-center gap-2 mb-1.5 flex-wrap">
+                            <StatusPill label={r.status} cancelled={r.status === 'cancelled'} />
+                            <span className={`text-[10px] font-semibold px-2 py-0.5 rounded whitespace-nowrap ${urgencyClasses(r.urgency)}`}>
+                              {urgencyLabel(r.urgency)}
+                            </span>
+                          </div>
+                          <Link href={`/requests/${r.id}`} className="block">
+                            <p className="text-sm">{r.description}</p>
+                          </Link>
+                          {r.respondingSeller && (
+                            <p className="text-xs text-merqt-text-muted mt-1">
+                              {r.status === 'cancelled' ? 'Was being helped by' : 'Being helped by'} {r.respondingSeller.business_name}
+                            </p>
+                          )}
+                        </div>
+                      </div>
+
+                      {confirmingCancelRequestId === r.id ? (
+                        <div className="flex items-center gap-2.5 mt-1">
+                          <span className="text-xs text-merqt-text-muted">Cancel this request?</span>
+                          <button onClick={() => setConfirmingCancelRequestId(null)}
+                            className="border border-merqt-border rounded px-3 py-1.5 text-xs font-semibold text-merqt-text">
+                            Keep it
+                          </button>
+                          <button
+                            onClick={() => cancelOwnRequest(r.id)}
+                            disabled={cancellingRequestId === r.id}
+                            className="bg-merqt-ochre-dark text-merqt-surface rounded px-3 py-1.5 text-xs font-semibold disabled:opacity-50"
+                          >
+                            {cancellingRequestId === r.id ? 'Cancelling...' : 'Yes, cancel'}
+                          </button>
+                        </div>
+                      ) : !isRequestTerminal(r.status) && (
+                        <button onClick={() => setConfirmingCancelRequestId(r.id)}
+                          className="mt-2 border border-merqt-border text-merqt-text-muted rounded px-3 py-1.5 text-xs font-semibold">
+                          Cancel request
+                        </button>
+                      )}
+                    </Card>
+                  ))}
+                </div>
+              </>
+            )}
+
             {offers.length > 0 && (
               <>
                 <h2 className="font-serif text-lg font-semibold text-merqt-text mb-3.5">Offers you've sent</h2>
@@ -313,7 +388,7 @@ function ActivityInner() {
               </>
             )}
 
-            {orders.length === 0 && (
+            {orders.length === 0 && requests.length === 0 && offers.length === 0 && (
               <Card className="p-8 text-center">
                 <p className="text-sm text-merqt-text-muted">No activity yet. Your orders and requests will show up here.</p>
               </Card>
