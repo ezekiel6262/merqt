@@ -28,6 +28,9 @@ export default function ProfileSettingsPage() {
   const [nameChangedAt, setNameChangedAt] = useState<string | null>(null)
   const [slugChangedAt, setSlugChangedAt] = useState<string | null>(null)
   const [networkVisible, setNetworkVisible] = useState(false)
+  const [locationVisible, setLocationVisible] = useState(false)
+  const [locationSaving, setLocationSaving] = useState(false)
+  const [locationError, setLocationError] = useState('')
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState('')
   const [saved, setSaved] = useState(false)
@@ -55,10 +58,60 @@ export default function ProfileSettingsPage() {
       setNameChangedAt(data?.name_changed_at ?? null)
       setSlugChangedAt(data?.slug_changed_at ?? null)
       setNetworkVisible(!!data?.network_visible)
+      setLocationVisible(!!data?.location_visible)
       setLoaded(true)
     }
     load()
   }, [user])
+
+  async function toggleLocationSharing(enable: boolean) {
+    if (!userId) return
+    setLocationSaving(true)
+    setLocationError('')
+    try {
+      if (!enable) {
+        const { error: updateErr } = await supabase
+          .from('users')
+          .update({ latitude: null, longitude: null, location_visible: false })
+          .eq('id', userId)
+        if (updateErr) throw updateErr
+        setLocationVisible(false)
+        return
+      }
+
+      if (!navigator.geolocation) {
+        setLocationError('Location is not available in this browser.')
+        return
+      }
+      await new Promise<void>((resolve) => {
+        navigator.geolocation.getCurrentPosition(
+          async (pos) => {
+            // Rounded to ~1km precision - this is approximate-location
+            // sharing, not exact coordinates.
+            const latitude = Math.round(pos.coords.latitude * 100) / 100
+            const longitude = Math.round(pos.coords.longitude * 100) / 100
+            const { error: updateErr } = await supabase
+              .from('users')
+              .update({ latitude, longitude, location_visible: true })
+              .eq('id', userId)
+            if (updateErr) {
+              setLocationError(updateErr.message)
+            } else {
+              setLocationVisible(true)
+            }
+            resolve()
+          },
+          () => {
+            setLocationError('Location permission was denied.')
+            resolve()
+          },
+          { timeout: 10000 }
+        )
+      })
+    } finally {
+      setLocationSaving(false)
+    }
+  }
 
   async function handleSave() {
     if (!userId) return
@@ -205,6 +258,22 @@ export default function ProfileSettingsPage() {
             />
             Show my followers and following on my public profile
           </label>
+
+          <div>
+            <label className="flex items-center gap-2 text-sm">
+              <input
+                type="checkbox"
+                checked={locationVisible}
+                disabled={locationSaving}
+                onChange={(e) => toggleLocationSharing(e.target.checked)}
+              />
+              Share my approximate location so nearby buyers can find me
+            </label>
+            <p className="text-xs text-merqt-text-muted mt-1">
+              Rounded to about 1km for privacy - never your exact address. Turning this off deletes the stored location.
+            </p>
+            {locationError && <p className="text-xs text-merqt-ochre-dark mt-1">{locationError}</p>}
+          </div>
 
           {error && <p className="text-sm text-merqt-ochre-dark">{error}</p>}
           {saved && !error && <p className="text-sm text-merqt-success-dark">Saved.</p>}

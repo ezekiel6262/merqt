@@ -1,7 +1,7 @@
 'use client'
 /* eslint-disable @typescript-eslint/no-explicit-any */
 
-import { useEffect, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { useUser } from '@clerk/nextjs'
@@ -9,6 +9,8 @@ import { CldUploadWidget } from 'next-cloudinary'
 import { useSupabaseClient } from '@/lib/supabase/client'
 import { ensureUserRow } from '@/lib/ensureUser'
 import { resolveActiveSellerId } from '@/lib/activeSeller'
+import { haversineKm } from '@/lib/geo'
+import { useGeolocation } from '@/lib/useGeolocation'
 import { URGENCY_OPTIONS, urgencyClasses, urgencyLabel, respondToRequest } from '@/lib/requests'
 import { Button } from '@/components/ui/Button'
 import { Card } from '@/components/ui/Card'
@@ -33,6 +35,10 @@ export default function Home() {
   const [requests, setRequests] = useState<any[]>([])
   const [posts, setPosts] = useState<any[]>([])
   const [sellers, setSellers] = useState<any[]>([])
+  const [nearbySellerCandidates, setNearbySellerCandidates] = useState<any[]>([])
+  const [nearbyUserCandidates, setNearbyUserCandidates] = useState<any[]>([])
+
+  const { myLocation, locationStatus, requestLocation } = useGeolocation()
 
   const [draftDesc, setDraftDesc] = useState('')
   const [draftCategory, setDraftCategory] = useState('')
@@ -47,16 +53,22 @@ export default function Home() {
   const [followedUserIds, setFollowedUserIds] = useState<Set<string>>(new Set())
 
   async function loadHome() {
-    const [{ data: requestRows }, { data: postRows }, { data: sellerRows }] = await Promise.all([
+    const [{ data: requestRows }, { data: postRows }, { data: sellerRows }, { data: nearbySellerRows }, { data: nearbyUserRows }] = await Promise.all([
       supabase.from('buyer_requests').select('*, buyer:users(name, avatar_url, slug)').eq('status', 'open').order('created_at', { ascending: false }).limit(4),
       supabase.from('posts')
         .select('*, author:users(name, avatar_url, slug), seller:sellers(business_name, slug, logo_url), original:posts!repost_of_post_id(*, author:users(name, avatar_url, slug), seller:sellers(business_name, slug, logo_url))')
         .order('created_at', { ascending: false }).limit(8),
-      supabase.from('sellers').select('*').order('rating', { ascending: false }).limit(4),
+      supabase.from('sellers').select('*').is('deactivated_at', null).order('rating', { ascending: false }).limit(4),
+      supabase.from('sellers').select('id, business_name, slug, logo_url, category, city, rating, order_count, latitude, longitude')
+        .is('deactivated_at', null).not('latitude', 'is', null).limit(100),
+      supabase.from('users').select('id, name, avatar_url, slug, latitude, longitude')
+        .eq('location_visible', true).not('latitude', 'is', null).limit(100),
     ])
     setRequests(requestRows ?? [])
     setPosts(postRows ?? [])
     setSellers(sellerRows ?? [])
+    setNearbySellerCandidates(nearbySellerRows ?? [])
+    setNearbyUserCandidates(nearbyUserRows ?? [])
     setLoading(false)
   }
 
@@ -79,6 +91,23 @@ export default function Home() {
     }
     loadOwnUserId()
   }, [user])
+
+  const nearbySellers = useMemo(() => {
+    if (!myLocation) return []
+    return nearbySellerCandidates
+      .map((s) => ({ ...s, distanceKm: haversineKm(myLocation.lat, myLocation.lng, s.latitude, s.longitude) }))
+      .sort((a, b) => a.distanceKm - b.distanceKm)
+      .slice(0, 4)
+  }, [myLocation, nearbySellerCandidates])
+
+  const nearbyBuyers = useMemo(() => {
+    if (!myLocation) return []
+    return nearbyUserCandidates
+      .filter((u) => u.id !== ownUserId)
+      .map((u) => ({ ...u, distanceKm: haversineKm(myLocation.lat, myLocation.lng, u.latitude, u.longitude) }))
+      .sort((a, b) => a.distanceKm - b.distanceKm)
+      .slice(0, 4)
+  }, [myLocation, nearbyUserCandidates, ownUserId])
 
   async function toggleFollowSeller(sellerId: string) {
     if (!user) { router.push('/login'); return }
@@ -164,8 +193,49 @@ export default function Home() {
     <div className="min-h-screen bg-merqt-bg py-7 px-5">
       <div className="max-w-6xl mx-auto grid grid-cols-1 lg:grid-cols-[300px_1fr_300px] gap-5">
 
-        {/* Buyer requests */}
+        {/* Buyers around you */}
         <div>
+          <div className="mb-5">
+            <div className="flex justify-between items-baseline mb-3">
+              <h3 className="font-serif text-base font-semibold text-merqt-text">Buyers around you</h3>
+            </div>
+            {locationStatus !== 'granted' ? (
+              <Card className="p-3">
+                <p className="text-xs text-merqt-text-muted mb-2">See buyers near you and follow them.</p>
+                <Button variant="ghost" size="sm" disabled={locationStatus === 'requesting'} onClick={requestLocation}>
+                  {locationStatus === 'requesting' ? 'Locating...' : locationStatus === 'denied' ? 'Location unavailable' : 'Show buyers near me'}
+                </Button>
+              </Card>
+            ) : nearbyBuyers.length === 0 ? (
+              <p className="text-xs text-merqt-text-muted">No nearby buyers sharing their location yet.</p>
+            ) : (
+              <div className="flex flex-col gap-2">
+                {nearbyBuyers.map((b) => {
+                  const buyerInfo = (
+                    <div className="flex items-center gap-2.5 flex-1 min-w-0">
+                      <Avatar src={b.avatar_url} name={b.name || 'Buyer'} size={32} />
+                      <div className="min-w-0">
+                        <div className="text-[12.5px] font-semibold truncate">{b.name || 'Buyer'}</div>
+                        <div className="text-[11px] text-merqt-text-muted">{b.distanceKm < 1 ? 'Nearby' : `${b.distanceKm.toFixed(1)} km away`}</div>
+                      </div>
+                    </div>
+                  )
+                  return (
+                    <Card key={b.id} className="p-2.5 flex items-center gap-2.5">
+                      {b.slug ? <Link href={`/u/${b.slug}`} className="flex-1 min-w-0">{buyerInfo}</Link> : buyerInfo}
+                      <button
+                        onClick={() => toggleFollowUser(b.id)}
+                        className={`rounded px-2 py-1 text-[11px] font-semibold flex-shrink-0 ${followedUserIds.has(b.id) ? 'border border-merqt-border text-merqt-text-muted' : 'bg-merqt-indigo text-merqt-surface'}`}
+                      >
+                        {followedUserIds.has(b.id) ? 'Following' : 'Follow'}
+                      </button>
+                    </Card>
+                  )
+                })}
+              </div>
+            )}
+          </div>
+
           <div className="flex justify-between items-baseline mb-3">
             <h3 className="font-serif text-base font-semibold text-merqt-text">Buyer requests</h3>
             <Link href="/discover" className="text-xs font-semibold text-merqt-indigo">See all</Link>
@@ -345,8 +415,41 @@ export default function Home() {
           </div>
         </div>
 
-        {/* Sellers */}
+        {/* Sellers around you */}
         <div>
+          <div className="mb-5">
+            <div className="flex justify-between items-baseline mb-3">
+              <h3 className="font-serif text-base font-semibold text-merqt-text">Sellers around you</h3>
+            </div>
+            {locationStatus !== 'granted' ? (
+              <Card className="p-3">
+                <p className="text-xs text-merqt-text-muted mb-2">See sellers closest to you.</p>
+                <Button variant="ghost" size="sm" disabled={locationStatus === 'requesting'} onClick={requestLocation}>
+                  {locationStatus === 'requesting' ? 'Locating...' : locationStatus === 'denied' ? 'Location unavailable' : 'Show sellers near me'}
+                </Button>
+              </Card>
+            ) : nearbySellers.length === 0 ? (
+              <p className="text-xs text-merqt-text-muted">No sellers with a set location nearby yet.</p>
+            ) : (
+              <div className="flex flex-col gap-2.5">
+                {nearbySellers.map((s) => (
+                  <Link key={s.id} href={`/@${s.slug}`}>
+                    <Card className="p-3 hover:border-merqt-indigo transition-colors">
+                      <div className="flex gap-2.5 items-center mb-1.5">
+                        <Avatar src={s.logo_url} name={s.business_name} size={40} shape="square" />
+                        <div className="min-w-0 flex-1">
+                          <div className="text-[13px] font-semibold truncate">{s.business_name}</div>
+                          <div className="text-[11.5px] text-merqt-text-muted truncate">{s.category} · {s.city}</div>
+                        </div>
+                      </div>
+                      <div className="text-[11px] text-merqt-text-muted">{s.distanceKm < 1 ? 'Nearby' : `${s.distanceKm.toFixed(1)} km away`}</div>
+                    </Card>
+                  </Link>
+                ))}
+              </div>
+            )}
+          </div>
+
           <div className="flex justify-between items-baseline mb-3">
             <h3 className="font-serif text-base font-semibold text-merqt-text">Sellers</h3>
             <Link href="/discover" className="text-xs font-semibold text-merqt-indigo">See all</Link>

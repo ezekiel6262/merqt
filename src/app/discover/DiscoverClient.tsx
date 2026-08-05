@@ -10,6 +10,7 @@ import { CATEGORIES, CITIES } from '@/lib/constants'
 import { formatNaira } from '@/lib/format'
 import { computeTrustBadges } from '@/lib/badges'
 import { haversineKm } from '@/lib/geo'
+import { useGeolocation } from '@/lib/useGeolocation'
 import { useSupabaseClient } from '@/lib/supabase/client'
 import { ensureUserRow } from '@/lib/ensureUser'
 import { resolveActiveSellerId } from '@/lib/activeSeller'
@@ -31,7 +32,6 @@ const CATEGORY_SHORT_LABEL: Record<string, string> = {
   Other: 'Other',
 }
 type Sort = 'recommended' | 'rating' | 'orders' | 'distance'
-type LocationStatus = 'idle' | 'requesting' | 'granted' | 'denied'
 type Tab = 'requests' | 'sellers'
 type ConciergeResult = { category: string | null; city: string | null; keywords: string[]; explanation: string }
 
@@ -59,22 +59,8 @@ export function DiscoverClient({ sellers, initialRequests }: { sellers: any[]; i
     loadOwnUserId()
   }, [user])
 
-  const [myLocation, setMyLocation] = useState<{ lat: number; lng: number } | null>(null)
-  const [locationStatus, setLocationStatus] = useState<LocationStatus>('idle')
+  const { myLocation, locationStatus, requestLocation } = useGeolocation()
   const [radiusKm, setRadiusKm] = useState(20)
-
-  function requestLocation() {
-    if (!navigator.geolocation) { setLocationStatus('denied'); return }
-    setLocationStatus('requesting')
-    navigator.geolocation.getCurrentPosition(
-      (pos) => {
-        setMyLocation({ lat: pos.coords.latitude, lng: pos.coords.longitude })
-        setLocationStatus('granted')
-      },
-      () => setLocationStatus('denied'),
-      { timeout: 10000 }
-    )
-  }
 
   const [nlQuery, setNlQuery] = useState('')
   const [nlSearching, setNlSearching] = useState(false)
