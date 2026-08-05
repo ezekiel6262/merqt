@@ -226,17 +226,16 @@ export default function NetworkPage() {
         <div>
           <h1 className="font-serif text-2xl font-semibold text-merqt-text mb-5">Your network</h1>
 
-          {isSignedIn && (
+          {isSignedIn && ownSellers.length > 0 && (
             <Card className="p-4 mb-4">
-              {ownSellers.length > 0 && (
+              {ownSellers.length > 1 && (
                 <div className="mb-2.5">
                   <label className="text-xs font-semibold text-merqt-text-muted mr-2">Posting as</label>
                   <select
-                    value={postAsSellerId ?? ''}
-                    onChange={(e) => setPostAsSellerId(e.target.value || null)}
+                    value={postAsSellerId ?? ownSellers[0].id}
+                    onChange={(e) => setPostAsSellerId(e.target.value)}
                     className="border border-merqt-border rounded px-2 py-1 text-xs outline-none focus:border-merqt-indigo"
                   >
-                    <option value="">Yourself</option>
                     {ownSellers.map((s) => (
                       <option key={s.id} value={s.id}>{s.business_name}</option>
                     ))}
@@ -246,7 +245,7 @@ export default function NetworkPage() {
               <textarea
                 value={draftText}
                 onChange={(e) => setDraftText(e.target.value)}
-                placeholder={postAsSellerId ? "New stock, a completed job, a customer shoutout..." : "What are you looking for, or a shoutout about a good experience..."}
+                placeholder="New stock, a completed job, a customer shoutout..."
                 className="w-full min-h-[64px] border border-merqt-border rounded px-3 py-2.5 text-sm outline-none focus:border-merqt-indigo resize-none mb-2.5"
               />
               <div className="flex items-center gap-2.5">
@@ -298,6 +297,7 @@ export default function NetworkPage() {
                   shape={isSeller ? 'square' : 'circle'}
                 />
               )
+              const isOwnPost = isSeller ? ownSellerIds.has(displayPost.seller_id) : displayPost.author_user_id === ownUserId
               return (
                 <Card key={post.id} className="p-4">
                   {isRepost && (
@@ -362,7 +362,7 @@ export default function NetworkPage() {
                   {displayPost.image_url && (
                     <img src={displayPost.image_url} alt="" className="w-full rounded object-cover max-h-96" />
                   )}
-                  <PostSocialBar postId={displayPost.id} shareUrl="/network" onReposted={loadFeed} />
+                  <PostSocialBar postId={displayPost.id} shareUrl="/network" onReposted={loadFeed} isOwnPost={isOwnPost} />
                 </Card>
               )
             })}

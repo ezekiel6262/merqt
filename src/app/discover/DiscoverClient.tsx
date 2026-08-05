@@ -350,11 +350,12 @@ export function DiscoverClient({ sellers, initialRequests }: { sellers: any[]; i
                       {urgencyLabel(r.urgency)}
                     </span>
                   </div>
-                  <p className="text-[13.5px] leading-relaxed mb-2.5">{r.description}</p>
-                  {r.image_url && (
-                    // eslint-disable-next-line @next/next/no-img-element
-                    <img src={r.image_url} alt="" className="w-full max-h-64 object-cover rounded mb-2.5" />
-                  )}
+                  <Link href={`/requests/${r.id}`} className="block mb-2.5">
+                    <p className="text-[13.5px] leading-relaxed">{r.description}</p>
+                    {r.image_url && (
+                      <span className="text-xs font-semibold text-merqt-indigo">View details and photo →</span>
+                    )}
+                  </Link>
                   <div className="flex items-center gap-2.5 flex-wrap">
                     {r.category && (
                       <span className="text-[11px] font-semibold px-2.5 py-1 rounded bg-merqt-indigo-soft text-merqt-indigo-dark">{r.category}</span>

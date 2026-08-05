@@ -5,8 +5,8 @@ const isPrivateRoute = createRouteMatcher([
   '/dashboard(.*)',
   '/activity(.*)',
   '/onboarding(.*)',
-  '/order(.*)',
-  '/request(.*)',
+  '/order/(.*)',
+  '/request/(.*)',
   '/admin(.*)',
   '/settings(.*)',
 ])

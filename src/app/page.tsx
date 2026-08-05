@@ -173,11 +173,12 @@ export default function Home() {
                     {urgencyLabel(r.urgency)}
                   </span>
                 </div>
-                <p className="text-[12.5px] leading-relaxed mb-2">{r.description}</p>
-                {r.image_url && (
-                  // eslint-disable-next-line @next/next/no-img-element
-                  <img src={r.image_url} alt="" className="w-full max-h-48 object-cover rounded mb-2" />
-                )}
+                <Link href={`/requests/${r.id}`} className="block mb-2">
+                  <p className="text-[12.5px] leading-relaxed">{r.description}</p>
+                  {r.image_url && (
+                    <span className="text-[11px] font-semibold text-merqt-indigo">View details and photo →</span>
+                  )}
+                </Link>
                 <div className="flex items-center gap-2">
                   {r.category && (
                     <span className="text-[10.5px] font-semibold px-2 py-0.5 rounded bg-merqt-indigo-soft text-merqt-indigo-dark">{r.category}</span>
@@ -315,7 +316,7 @@ export default function Home() {
                   </div>
                   <p className="text-sm leading-relaxed mb-2">{displayPost.text}</p>
                   {displayPost.image_url && <img src={displayPost.image_url} alt="" className="w-full rounded object-cover max-h-72" />}
-                  <PostSocialBar postId={displayPost.id} shareUrl="/network" onReposted={loadHome} />
+                  <PostSocialBar postId={displayPost.id} shareUrl="/network" onReposted={loadHome} isOwnPost={isOwnPost} />
                 </Card>
               )
             })}

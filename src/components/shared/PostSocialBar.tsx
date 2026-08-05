@@ -12,10 +12,12 @@ export function PostSocialBar({
   postId,
   shareUrl = '/network',
   onReposted,
+  isOwnPost = false,
 }: {
   postId: string
   shareUrl?: string
   onReposted?: () => void
+  isOwnPost?: boolean
 }) {
   const { user } = useUser()
   const supabase = useSupabaseClient()
@@ -174,18 +176,20 @@ export function PostSocialBar({
           {commentCount > 0 ? commentCount : 'Comment'}
         </button>
 
-        <button
-          type="button"
-          onClick={toggleRepost}
-          disabled={reposting}
-          className={`flex items-center gap-1.5 text-xs font-semibold ${reposted ? 'text-merqt-success-dark' : 'text-merqt-text-muted'}`}
-        >
-          <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-            <path d="M17 2 21 6l-4 4" /><path d="M3 11V9a2 2 0 0 1 2-2h16" />
-            <path d="M7 22 3 18l4-4" /><path d="M21 13v2a2 2 0 0 1-2 2H3" />
-          </svg>
-          {repostCount > 0 ? repostCount : reposted ? 'Reposted' : 'Repost'}
-        </button>
+        {isOwnPost && (
+          <button
+            type="button"
+            onClick={toggleRepost}
+            disabled={reposting}
+            className={`flex items-center gap-1.5 text-xs font-semibold ${reposted ? 'text-merqt-success-dark' : 'text-merqt-text-muted'}`}
+          >
+            <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+              <path d="M17 2 21 6l-4 4" /><path d="M3 11V9a2 2 0 0 1 2-2h16" />
+              <path d="M7 22 3 18l4-4" /><path d="M21 13v2a2 2 0 0 1-2 2H3" />
+            </svg>
+            {repostCount > 0 ? repostCount : reposted ? 'Reposted' : 'Repost'}
+          </button>
+        )}
 
         <div className="flex-1" />
 
