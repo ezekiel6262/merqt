@@ -540,6 +540,35 @@ export default function DashboardPage() {
           </div>
         )}
 
+        {(() => {
+          const checklist = [
+            { done: products.length > 0, label: 'Add your first listing' },
+            { done: !!seller.verified, label: 'Verify your identity' },
+            { done: !!(seller.bio && seller.bio.trim()), label: 'Write a bio for your profile' },
+          ]
+          const remaining = checklist.filter((c) => !c.done).length
+          if (remaining === 0) return null
+          return (
+            <Card className="p-3.5 mb-5">
+              <p className="text-sm font-semibold mb-2.5">Getting started ({checklist.length - remaining}/{checklist.length})</p>
+              <div className="flex flex-col gap-2">
+                {checklist.map((c) => (
+                  <div key={c.label} className="flex items-center gap-2 text-sm">
+                    <span
+                      className={`w-4 h-4 rounded-full flex items-center justify-center flex-shrink-0 text-[10px] leading-none ${
+                        c.done ? 'bg-merqt-success text-merqt-surface' : 'border border-merqt-border'
+                      }`}
+                    >
+                      {c.done ? '✓' : ''}
+                    </span>
+                    <span className={c.done ? 'text-merqt-text-muted line-through' : 'text-merqt-text'}>{c.label}</span>
+                  </div>
+                ))}
+              </div>
+            </Card>
+          )
+        })()}
+
         <div className="grid grid-cols-2 sm:grid-cols-4 gap-3.5 mb-5">
           <MetricCard value={seller.order_count} label="Orders" />
           <MetricCard value={Number(seller.rating).toFixed(1)} label="Rating" />

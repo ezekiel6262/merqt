@@ -16,9 +16,22 @@ import { StepDots } from '@/components/ui/StepDots'
 import { LocationMap } from '@/components/shared/LocationMap'
 
 const STEP_LABELS = ['Basics', 'Location', 'Details', 'Review']
+const DRAFT_KEY = 'merqt_onboarding_draft'
 
 type PlaceResult = { placeId: string; name: string; address: string; lat: number | null; lng: number | null; types: string[] }
 type PlaceMeta = { placeId: string; lat: number | null; lng: number | null; hours: string[] | null }
+type Draft = {
+  step: number
+  businessName: string
+  logoUrl: string
+  category: string
+  city: string
+  address: string
+  phone: string
+  noPhysicalOffice: boolean
+  bio: string
+  whatsapp: string
+}
 
 export default function OnboardingPage() {
   const { user } = useUser()
@@ -95,6 +108,35 @@ export default function OnboardingPage() {
   }
 
   useEffect(() => {
+    try {
+      const raw = localStorage.getItem(DRAFT_KEY)
+      if (!raw) return
+      const draft = JSON.parse(raw) as Partial<Draft>
+      if (draft.businessName) setBusinessName(draft.businessName)
+      if (draft.logoUrl) setLogoUrl(draft.logoUrl)
+      if (draft.category) setCategory(draft.category)
+      if (draft.city) setCity(draft.city)
+      if (draft.address) setAddress(draft.address)
+      if (draft.phone) setPhone(draft.phone)
+      if (draft.noPhysicalOffice) setNoPhysicalOffice(draft.noPhysicalOffice)
+      if (draft.bio) setBio(draft.bio)
+      if (draft.whatsapp) setWhatsapp(draft.whatsapp)
+      if (typeof draft.step === 'number') setStep(draft.step)
+    } catch {
+      // corrupted or unavailable storage - just start fresh
+    }
+  }, [])
+
+  useEffect(() => {
+    const draft: Draft = { step, businessName, logoUrl, category, city, address, phone, noPhysicalOffice, bio, whatsapp }
+    try {
+      localStorage.setItem(DRAFT_KEY, JSON.stringify(draft))
+    } catch {
+      // storage unavailable (private browsing etc.) - progress just won't survive a refresh
+    }
+  }, [step, businessName, logoUrl, category, city, address, phone, noPhysicalOffice, bio, whatsapp])
+
+  useEffect(() => {
     async function checkLimit() {
       if (!user) return
       const userId = await ensureUserRow(supabase, user)
@@ -148,6 +190,12 @@ export default function OnboardingPage() {
       if (sellerErr) throw sellerErr
 
       await supabase.from('users').update({ role: 'seller' }).eq('id', userId)
+
+      try {
+        localStorage.removeItem(DRAFT_KEY)
+      } catch {
+        // non-fatal - worst case a stale draft prefills a future attempt
+      }
 
       router.push('/dashboard')
     } catch (err) {
