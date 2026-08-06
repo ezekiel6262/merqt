@@ -82,7 +82,7 @@ export function ProfileMenu({
               onClick={() => setOpen(false)}
               className="block px-3.5 py-2.5 text-[13.5px] text-merqt-text hover:bg-merqt-bg border-t border-merqt-border"
             >
-              {isSeller ? '+ Add a business' : 'Become a seller'}
+              {isSeller ? '+ Add a business' : 'Become a business'}
             </Link>
           )}
           <Link

@@ -41,7 +41,7 @@ export function FlaggedReviewsClient({ initialReviews }: { initialReviews: any[]
               <div className="flex justify-between items-start mb-2">
                 <div>
                   <p className="font-semibold text-sm">
-                    {r.buyer?.name || 'Buyer'} → {r.seller?.business_name}
+                    {r.buyer?.name || 'Client'} → {r.seller?.business_name}
                   </p>
                   <p className="text-xs text-merqt-text-muted">
                     {r.product?.name ? `${r.product.name} · ` : ''}{r.rating} ★

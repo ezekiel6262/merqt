@@ -143,7 +143,7 @@ export default function OnboardingPage() {
       const { data: userRow } = await supabase
         .from('users').select('max_businesses').eq('id', userId).single()
       const { count } = await supabase
-        .from('sellers').select('id', { count: 'exact', head: true }).eq('user_id', userId)
+        .from('sellers').select('id', { count: 'exact', head: true }).eq('user_id', userId).eq('is_personal_shim', false)
       setAtLimit((count ?? 0) >= (userRow?.max_businesses ?? 1))
       setLimitChecked(true)
     }
@@ -237,7 +237,7 @@ export default function OnboardingPage() {
         </div>
         <div className="text-center mb-7">
           <h1 className="font-serif text-2xl font-semibold text-merqt-text mb-1.5">Set up your Merqt profile</h1>
-          <p className="text-merqt-text-muted text-sm">Your trade profile on Merqt. Takes 2 minutes. Not selling yet? You can skip this and browse as a buyer.</p>
+          <p className="text-merqt-text-muted text-sm">Your trade profile on Merqt. Takes 2 minutes. Not selling yet? You can skip this and browse as a client.</p>
         </div>
 
         <StepDots steps={STEP_LABELS} current={step} />
@@ -463,7 +463,7 @@ export default function OnboardingPage() {
                 rows={3}
                 value={bio}
                 onChange={(e) => setBio(e.target.value)}
-                placeholder="Tell buyers what you sell..."
+                placeholder="Tell clients what you sell..."
               />
             </div>
 

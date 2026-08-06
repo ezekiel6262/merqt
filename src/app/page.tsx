@@ -5,13 +5,10 @@ import { useEffect, useMemo, useState } from 'react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { useUser } from '@clerk/nextjs'
-import { CldUploadWidget } from 'next-cloudinary'
 import { useSupabaseClient } from '@/lib/supabase/client'
 import { ensureUserRow } from '@/lib/ensureUser'
-import { resolveActiveSellerId } from '@/lib/activeSeller'
 import { haversineKm } from '@/lib/geo'
 import { useGeolocation } from '@/lib/useGeolocation'
-import { URGENCY_OPTIONS, urgencyClasses, urgencyLabel, respondToRequest } from '@/lib/requests'
 import { Button } from '@/components/ui/Button'
 import { Card } from '@/components/ui/Card'
 import { Skeleton } from '@/components/ui/Skeleton'
@@ -32,7 +29,6 @@ export default function Home() {
   const router = useRouter()
 
   const [loading, setLoading] = useState(true)
-  const [requests, setRequests] = useState<any[]>([])
   const [posts, setPosts] = useState<any[]>([])
   const [postCandidates, setPostCandidates] = useState<any[]>([])
   const [sellers, setSellers] = useState<any[]>([])
@@ -41,21 +37,13 @@ export default function Home() {
 
   const { myLocation, locationStatus, requestLocation } = useGeolocation()
 
-  const [draftDesc, setDraftDesc] = useState('')
-  const [draftCategory, setDraftCategory] = useState('')
-  const [draftLocation, setDraftLocation] = useState('')
-  const [draftUrgency, setDraftUrgency] = useState<'urgent' | 'this_week' | 'flexible'>('flexible')
-  const [draftImage, setDraftImage] = useState<string | null>(null)
-  const [posting, setPosting] = useState(false)
-  const [respondingId, setRespondingId] = useState<string | null>(null)
   const [ownUserId, setOwnUserId] = useState<string | null>(null)
   const [ownSellerIds, setOwnSellerIds] = useState<Set<string>>(new Set())
   const [followedSellerIds, setFollowedSellerIds] = useState<Set<string>>(new Set())
   const [followedUserIds, setFollowedUserIds] = useState<Set<string>>(new Set())
 
   async function loadHome() {
-    const [{ data: requestRows }, { data: postRows }, { data: sellerRows }, { data: nearbySellerRows }, { data: nearbyUserRows }] = await Promise.all([
-      supabase.from('buyer_requests').select('*, buyer:users(name, avatar_url, slug)').eq('status', 'open').order('created_at', { ascending: false }).limit(4),
+    const [{ data: postRows }, { data: sellerRows }, { data: nearbySellerRows }, { data: nearbyUserRows }] = await Promise.all([
       supabase.from('posts')
         .select('*, author:users(name, avatar_url, slug), seller:sellers(business_name, slug, logo_url, category), original:posts!repost_of_post_id(*, author:users(name, avatar_url, slug), seller:sellers(business_name, slug, logo_url, category))')
         .order('created_at', { ascending: false }).limit(20),
@@ -65,7 +53,6 @@ export default function Home() {
       supabase.from('users').select('id, name, avatar_url, slug, latitude, longitude')
         .eq('location_visible', true).not('latitude', 'is', null).limit(100),
     ])
-    setRequests(requestRows ?? [])
     setPostCandidates(postRows ?? [])
     setPosts((postRows ?? []).slice(0, 8))
     setSellers(sellerRows ?? [])
@@ -182,43 +169,6 @@ export default function Home() {
     }
   }
 
-  async function postRequest() {
-    if (!user) { router.push('/login'); return }
-    if (draftDesc.trim().length === 0) return
-    setPosting(true)
-    try {
-      const userId = await ensureUserRow(supabase, user)
-      await supabase.from('buyer_requests').insert({
-        buyer_id: userId,
-        description: draftDesc.trim(),
-        category: draftCategory || null,
-        location: draftLocation || null,
-        urgency: draftUrgency,
-        image_url: draftImage,
-      })
-      setDraftDesc(''); setDraftCategory(''); setDraftLocation(''); setDraftUrgency('flexible'); setDraftImage(null)
-      loadHome()
-    } finally {
-      setPosting(false)
-    }
-  }
-
-  async function respond(request: any) {
-    if (!user) { router.push('/login'); return }
-    setRespondingId(request.id)
-    try {
-      const userId = await ensureUserRow(supabase, user)
-      const { data: sellerRows } = await supabase.from('sellers').select('id').eq('user_id', userId)
-      const sellerId = resolveActiveSellerId(sellerRows ?? [])
-      if (!sellerId) { router.push('/onboarding'); return }
-      const conversationId = await respondToRequest(supabase, request, sellerId, userId)
-      if (conversationId) router.push(`/activity?tab=messages&convo=${conversationId}`)
-      else loadHome()
-    } finally {
-      setRespondingId(null)
-    }
-  }
-
   if (loading) return (
     <div className="min-h-screen bg-merqt-bg py-7 px-5">
       <div className="max-w-6xl mx-auto grid grid-cols-1 lg:grid-cols-[300px_1fr_300px] gap-5">
@@ -242,29 +192,29 @@ export default function Home() {
     <div className="min-h-screen bg-merqt-bg py-7 px-5">
       <div className="max-w-6xl mx-auto grid grid-cols-1 lg:grid-cols-[300px_1fr_300px] gap-5">
 
-        {/* Buyers around you */}
+        {/* Professionals around you */}
         <div>
           <div className="mb-5">
             <div className="flex justify-between items-baseline mb-3">
-              <h3 className="font-serif text-base font-semibold text-merqt-text">Buyers around you</h3>
+              <h3 className="font-serif text-base font-semibold text-merqt-text">Professionals around you</h3>
             </div>
             {locationStatus !== 'granted' ? (
               <Card className="p-3">
-                <p className="text-xs text-merqt-text-muted mb-2">See buyers near you and follow them.</p>
+                <p className="text-xs text-merqt-text-muted mb-2">See professionals near you and follow them.</p>
                 <Button variant="ghost" size="sm" disabled={locationStatus === 'requesting'} onClick={requestLocation}>
-                  {locationStatus === 'requesting' ? 'Locating...' : locationStatus === 'denied' ? 'Location unavailable' : 'Show buyers near me'}
+                  {locationStatus === 'requesting' ? 'Locating...' : locationStatus === 'denied' ? 'Location unavailable' : 'Show professionals near me'}
                 </Button>
               </Card>
             ) : nearbyBuyers.length === 0 ? (
-              <p className="text-xs text-merqt-text-muted">No nearby buyers sharing their location yet.</p>
+              <p className="text-xs text-merqt-text-muted">No nearby professionals sharing their location yet.</p>
             ) : (
               <div className="flex flex-col gap-2">
                 {nearbyBuyers.map((b) => {
                   const buyerInfo = (
                     <div className="flex items-center gap-2.5 flex-1 min-w-0">
-                      <Avatar src={b.avatar_url} name={b.name || 'Buyer'} size={32} />
+                      <Avatar src={b.avatar_url} name={b.name || 'Professional'} size={32} />
                       <div className="min-w-0">
-                        <div className="text-[12.5px] font-semibold truncate">{b.name || 'Buyer'}</div>
+                        <div className="text-[12.5px] font-semibold truncate">{b.name || 'Professional'}</div>
                         <div className="text-[11px] text-merqt-text-muted">{b.distanceKm < 1 ? 'Nearby' : `${b.distanceKm.toFixed(1)} km away`}</div>
                       </div>
                     </div>
@@ -285,108 +235,19 @@ export default function Home() {
             )}
           </div>
 
-          <div className="flex justify-between items-baseline mb-3">
-            <h3 className="font-serif text-base font-semibold text-merqt-text">Buyer requests</h3>
-            <Link href="/discover" className="text-xs font-semibold text-merqt-indigo">See all</Link>
-          </div>
-          <div className="flex flex-col gap-2.5">
-            {requests.length === 0 && (
-              <p className="text-xs text-merqt-text-muted">No open requests right now.</p>
-            )}
-            {requests.map((r) => (
-              <Card key={r.id} className="p-3">
-                <div className="flex justify-between items-start mb-1.5">
-                  {r.buyer?.slug ? (
-                    <Link href={`/u/${r.buyer.slug}`} className="flex items-center gap-2">
-                      <Avatar src={r.buyer?.avatar_url} name={r.buyer?.name || 'Buyer'} size={26} />
-                      <div className="text-[12.5px] font-semibold">{r.buyer?.name || 'Buyer'}</div>
-                    </Link>
-                  ) : (
-                    <div className="flex items-center gap-2">
-                      <Avatar src={r.buyer?.avatar_url} name={r.buyer?.name || 'Buyer'} size={26} />
-                      <div className="text-[12.5px] font-semibold">{r.buyer?.name || 'Buyer'}</div>
-                    </div>
-                  )}
-                  <span className={`text-[10px] font-semibold px-2 py-0.5 rounded whitespace-nowrap ${urgencyClasses(r.urgency)}`}>
-                    {urgencyLabel(r.urgency)}
-                  </span>
-                </div>
-                <Link href={`/requests/${r.id}`} className="block mb-2">
-                  <p className="text-[12.5px] leading-relaxed">{r.description}</p>
-                  {r.image_url && (
-                    <span className="text-[11px] font-semibold text-merqt-indigo">View details and photo →</span>
-                  )}
-                </Link>
-                <div className="flex items-center gap-2">
-                  {r.category && (
-                    <span className="text-[10.5px] font-semibold px-2 py-0.5 rounded bg-merqt-indigo-soft text-merqt-indigo-dark">{r.category}</span>
-                  )}
-                  <div className="flex-1" />
-                  {r.buyer_id === ownUserId ? (
-                    <span className="text-xs text-merqt-text-muted">Your request</span>
-                  ) : (
-                    <Button variant="primary" size="sm" disabled={respondingId === r.id} onClick={() => respond(r)}>
-                      {respondingId === r.id ? '...' : 'I can help'}
-                    </Button>
-                  )}
-                </div>
-              </Card>
-            ))}
-          </div>
+          <Card className="p-3.5">
+            <p className="text-sm font-semibold mb-1">Need something done?</p>
+            <p className="text-xs text-merqt-text-muted mb-2.5">Post what you need and let businesses respond.</p>
+            <Link href="/requests">
+              <Button variant="primary" size="sm" className="w-full">Post a request →</Button>
+            </Link>
+          </Card>
         </div>
 
-        {/* Composer + feed */}
+        {/* Feed */}
         <div>
-          <Card className="p-4 mb-4">
-            <div className="text-sm font-semibold mb-2.5">Post what you need</div>
-            <textarea
-              value={draftDesc}
-              onChange={(e) => setDraftDesc(e.target.value)}
-              placeholder="What do you need help with?"
-              className="w-full min-h-[50px] border border-merqt-border rounded px-3 py-2.5 text-sm outline-none focus:border-merqt-indigo resize-none mb-2.5"
-            />
-            <div className="flex gap-2 mb-2.5 flex-wrap">
-              <input value={draftCategory} onChange={(e) => setDraftCategory(e.target.value)} placeholder="Category"
-                className="flex-1 min-w-[100px] border border-merqt-border rounded px-2.5 py-2 text-[13px] outline-none focus:border-merqt-indigo" />
-              <input value={draftLocation} onChange={(e) => setDraftLocation(e.target.value)} placeholder="Location"
-                className="flex-1 min-w-[100px] border border-merqt-border rounded px-2.5 py-2 text-[13px] outline-none focus:border-merqt-indigo" />
-            </div>
-            <div className="flex items-center gap-2 flex-wrap mb-2.5">
-              <CldUploadWidget uploadPreset="merqt_products" onSuccess={(result: any) => setDraftImage(result.info.secure_url)}>
-                {({ open }) => (
-                  <button
-                    type="button"
-                    onClick={() => open()}
-                    className="border border-dashed border-merqt-border text-merqt-text-muted rounded px-2.5 py-1.5 text-xs font-semibold"
-                  >
-                    {draftImage ? '✓ Photo added' : '+ Photo'}
-                  </button>
-                )}
-              </CldUploadWidget>
-              {draftImage && (
-                // eslint-disable-next-line @next/next/no-img-element
-                <img src={draftImage} alt="" className="w-9 h-9 object-cover rounded border border-merqt-border" />
-              )}
-            </div>
-            <div className="flex items-center gap-1.5 flex-wrap">
-              {URGENCY_OPTIONS.map((u) => (
-                <button
-                  key={u.value}
-                  onClick={() => setDraftUrgency(u.value)}
-                  className={`text-[11px] font-semibold px-2 py-1 rounded ${draftUrgency === u.value ? urgencyClasses(u.value) : 'bg-merqt-bg border border-merqt-border text-merqt-text-muted'}`}
-                >
-                  {u.label}
-                </button>
-              ))}
-              <div className="flex-1" />
-              <Button variant="primary" size="sm" disabled={posting || draftDesc.trim().length === 0} onClick={postRequest}>
-                {posting ? 'Posting...' : 'Post'}
-              </Button>
-            </div>
-          </Card>
-
           <div className="flex justify-between items-baseline mb-3">
-            <h3 className="font-serif text-base font-semibold text-merqt-text">The Weave</h3>
+            <h3 className="font-serif text-base font-semibold text-merqt-text">Feeds</h3>
             <Link href="/network" className="text-xs font-semibold text-merqt-indigo">See all</Link>
           </div>
           <div className="flex flex-col gap-3.5">
@@ -399,7 +260,7 @@ export default function Home() {
               const isRepost = !!post.repost_of_post_id && !!post.original
               const displayPost = isRepost ? post.original : post
               const isSeller = !!displayPost.seller_id
-              const authorName = isSeller ? displayPost.seller?.business_name : displayPost.author?.name || 'Buyer'
+              const authorName = isSeller ? displayPost.seller?.business_name : displayPost.author?.name || 'Client'
               const profileHref = isSeller
                 ? displayPost.seller?.slug ? `/@${displayPost.seller.slug}` : null
                 : displayPost.author?.slug ? `/u/${displayPost.author.slug}` : null
@@ -464,21 +325,21 @@ export default function Home() {
           </div>
         </div>
 
-        {/* Sellers around you */}
+        {/* Businesses around you */}
         <div>
           <div className="mb-5">
             <div className="flex justify-between items-baseline mb-3">
-              <h3 className="font-serif text-base font-semibold text-merqt-text">Sellers around you</h3>
+              <h3 className="font-serif text-base font-semibold text-merqt-text">Businesses around you</h3>
             </div>
             {locationStatus !== 'granted' ? (
               <Card className="p-3">
-                <p className="text-xs text-merqt-text-muted mb-2">See sellers closest to you.</p>
+                <p className="text-xs text-merqt-text-muted mb-2">See businesses closest to you.</p>
                 <Button variant="ghost" size="sm" disabled={locationStatus === 'requesting'} onClick={requestLocation}>
-                  {locationStatus === 'requesting' ? 'Locating...' : locationStatus === 'denied' ? 'Location unavailable' : 'Show sellers near me'}
+                  {locationStatus === 'requesting' ? 'Locating...' : locationStatus === 'denied' ? 'Location unavailable' : 'Show businesses near me'}
                 </Button>
               </Card>
             ) : nearbySellers.length === 0 ? (
-              <p className="text-xs text-merqt-text-muted">No sellers with a set location nearby yet.</p>
+              <p className="text-xs text-merqt-text-muted">No businesses with a set location nearby yet.</p>
             ) : (
               <div className="flex flex-col gap-2.5">
                 {nearbySellers.map((s) => (
@@ -500,7 +361,7 @@ export default function Home() {
           </div>
 
           <div className="flex justify-between items-baseline mb-3">
-            <h3 className="font-serif text-base font-semibold text-merqt-text">Sellers</h3>
+            <h3 className="font-serif text-base font-semibold text-merqt-text">Businesses</h3>
             <Link href="/discover" className="text-xs font-semibold text-merqt-indigo">See all</Link>
           </div>
           <div className="flex flex-col gap-2.5">
@@ -523,7 +384,7 @@ export default function Home() {
             ))}
           </div>
           <Link href="/onboarding" className="block text-[12.5px] font-semibold text-merqt-indigo mt-3.5">
-            Become a seller →
+            Become a business →
           </Link>
         </div>
 

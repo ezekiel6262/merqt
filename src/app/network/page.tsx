@@ -305,7 +305,7 @@ export default function NetworkPage() {
               const isRepost = !!post.repost_of_post_id && !!post.original
               const displayPost = isRepost ? post.original : post
               const isSeller = !!displayPost.seller_id
-              const authorName = isSeller ? displayPost.seller?.business_name : displayPost.author?.name || 'Buyer'
+              const authorName = isSeller ? displayPost.seller?.business_name : displayPost.author?.name || 'Client'
               const profileHref = isSeller
                 ? displayPost.seller?.slug ? `/@${displayPost.seller.slug}` : null
                 : displayPost.author?.slug ? `/u/${displayPost.author.slug}` : null

@@ -24,6 +24,7 @@ export default async function UserProfilePage({
     .from('sellers')
     .select('slug, business_name')
     .eq('user_id', profileUser.id)
+    .eq('is_personal_shim', false)
     .order('created_at', { ascending: true })
     .limit(1)
 

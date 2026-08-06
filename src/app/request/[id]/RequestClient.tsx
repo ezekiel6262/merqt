@@ -102,7 +102,7 @@ export function RequestClient({ service, seller }: { service: any; seller: any }
               <div className="flex-1">
                 <p className="text-[13px] font-semibold mb-0.5">{service.name}</p>
                 <p className="text-[12.5px] text-merqt-text-muted">
-                  Start a conversation with the seller — this is a request, not a purchase.
+                  Start a conversation with the business - this is a request, not a purchase.
                 </p>
               </div>
             </div>

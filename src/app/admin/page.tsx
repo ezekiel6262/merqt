@@ -37,7 +37,7 @@ export default async function AdminOverviewPage() {
       <div className="max-w-2xl mx-auto">
         <h1 className="font-serif text-2xl font-semibold text-merqt-text mb-1">Admin overview</h1>
         <p className="text-sm text-merqt-text-muted mb-6">
-          {totalSellers} sellers · {totalOrders} orders on the platform
+          {totalSellers} businesses · {totalOrders} orders on the platform
         </p>
 
         <div className="grid grid-cols-2 gap-3.5">

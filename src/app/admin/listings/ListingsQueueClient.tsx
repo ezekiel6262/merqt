@@ -72,7 +72,7 @@ export function ListingsQueueClient({ initialListings }: { initialListings: any[
                   <textarea
                     value={rejectDrafts[p.id] ?? ''}
                     onChange={(e) => setRejectDrafts((prev) => ({ ...prev, [p.id]: e.target.value }))}
-                    placeholder="Reason for rejection (shown to the seller)"
+                    placeholder="Reason for rejection (shown to the business)"
                     className="w-full min-h-[56px] border border-merqt-border rounded px-3 py-2 text-sm resize-none outline-none focus:border-merqt-indigo mb-2.5"
                   />
                   <div className="flex gap-2">

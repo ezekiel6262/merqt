@@ -10,13 +10,27 @@ export default async function DiscoverPage() {
     .from('sellers')
     .select('*')
     .is('deactivated_at', null)
+    .eq('is_personal_shim', false)
     .order('rating', { ascending: false })
 
-  const { data: requests } = await supabase
-    .from('buyer_requests')
-    .select('*, buyer:users(name, avatar_url, slug)')
-    .eq('status', 'open')
-    .order('created_at', { ascending: false })
+  const { data: people } = await supabase
+    .from('users')
+    .select('id, name, slug, avatar_url, headline, skills, years_experience, reputation_score, reputation_tier, created_at')
+    .not('headline', 'is', null)
+    .order('reputation_score', { ascending: false })
 
-  return <DiscoverClient sellers={sellers ?? []} initialRequests={requests ?? []} />
+  const { data: peopleProjects } = await supabase
+    .from('projects')
+    .select('user_id, photos')
+    .eq('moderation_status', 'approved')
+    .order('created_at', { ascending: false })
+    .limit(300)
+
+  return (
+    <DiscoverClient
+      sellers={sellers ?? []}
+      people={people ?? []}
+      peopleProjects={peopleProjects ?? []}
+    />
+  )
 }

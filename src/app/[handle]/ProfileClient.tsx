@@ -204,7 +204,7 @@ export function ProfileClient({
             reviews.map((r) => (
               <div key={r.id} className="border-t border-merqt-border py-3.5">
                 <div className="flex justify-between mb-1.5">
-                  <div className="font-semibold text-[13.5px]">{r.buyer?.name || 'Buyer'}</div>
+                  <div className="font-semibold text-[13.5px]">{r.buyer?.name || 'Client'}</div>
                   <div className="text-xs text-merqt-text-muted">
                     {new Date(r.created_at).toLocaleDateString('en-NG', { day: 'numeric', month: 'short', year: 'numeric' })}
                   </div>

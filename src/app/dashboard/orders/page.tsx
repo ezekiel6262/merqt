@@ -36,7 +36,7 @@ const SERVICE_LABEL: Record<string, string> = {
   in_progress: 'Mark completed',
 }
 
-const CANCEL_REASONS = ['Out of stock', 'Unable to fulfill', 'Buyer unresponsive', 'Other']
+const CANCEL_REASONS = ['Out of stock', 'Unable to fulfill', 'Client unresponsive', 'Other']
 
 // Buyer request flow (after a seller claims one): responded > in_progress > completed
 const REQUEST_FLOW: Record<string, string> = {
@@ -240,7 +240,7 @@ export default function SellerOrdersPage() {
                     <div className="flex-1">
                       <p className="font-semibold text-sm">{o.product?.name}</p>
                       <p className="text-xs text-merqt-text-muted">
-                        From {o.buyer?.name || 'a buyer'} · listed at {formatNaira(o.product?.price ?? 0)}
+                        From {o.buyer?.name || 'a client'} · listed at {formatNaira(o.product?.price ?? 0)}
                       </p>
                     </div>
                     <p className="font-mono text-sm font-semibold text-merqt-indigo">{formatNaira(o.amount)}</p>
@@ -305,7 +305,7 @@ export default function SellerOrdersPage() {
                     </div>
                     <p className="font-semibold text-sm">{o.product?.name}</p>
                     <p className="text-xs text-merqt-text-muted">
-                      From {o.buyer?.name || o.buyer?.email || 'a buyer'}
+                      From {o.buyer?.name || o.buyer?.email || 'a client'}
                     </p>
                   </div>
                   <p className="font-mono text-sm font-semibold text-merqt-indigo">{formatNaira(o.total_amount)}</p>
@@ -428,11 +428,11 @@ export default function SellerOrdersPage() {
                     <div className="flex items-start justify-between mb-2 gap-3">
                       <div className="flex-1">
                         <div className="flex items-center gap-2 mb-1.5 flex-wrap">
-                          <TypeTag label="Buyer request" kind="service" />
+                          <TypeTag label="Client request" kind="service" />
                           <StatusPill label={r.status} cancelled={r.status === 'cancelled'} />
                         </div>
                         <p className="font-semibold text-sm">{r.description}</p>
-                        <p className="text-xs text-merqt-text-muted">From {r.buyer?.name || 'a buyer'}</p>
+                        <p className="text-xs text-merqt-text-muted">From {r.buyer?.name || 'a client'}</p>
                       </div>
                       {r.budget && <p className="font-mono text-sm font-semibold text-merqt-indigo">{formatNaira(r.budget)}</p>}
                     </div>
@@ -449,7 +449,7 @@ export default function SellerOrdersPage() {
                       <p className="text-center text-sm text-merqt-success-dark font-semibold">Completed</p>
                     )}
                     {r.status === 'cancelled' && (
-                      <p className="text-center text-sm text-merqt-text-muted font-semibold">Cancelled by the buyer</p>
+                      <p className="text-center text-sm text-merqt-text-muted font-semibold">Cancelled by the client</p>
                     )}
                   </Card>
                 )

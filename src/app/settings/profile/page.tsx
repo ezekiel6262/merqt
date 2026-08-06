@@ -22,6 +22,11 @@ export default function ProfileSettingsPage() {
   const [loaded, setLoaded] = useState(false)
   const [name, setName] = useState('')
   const [bio, setBio] = useState('')
+  const [headline, setHeadline] = useState('')
+  const [skillsInput, setSkillsInput] = useState('')
+  const [yearsExperience, setYearsExperience] = useState('')
+  const [certificationsInput, setCertificationsInput] = useState('')
+  const [serviceRadiusKm, setServiceRadiusKm] = useState('')
   const [slug, setSlug] = useState('')
   const [avatarUrl, setAvatarUrl] = useState('')
   const [coverPhotoUrl, setCoverPhotoUrl] = useState('')
@@ -52,6 +57,11 @@ export default function ProfileSettingsPage() {
       setUserId(id)
       setName(data?.name ?? '')
       setBio(data?.bio ?? '')
+      setHeadline(data?.headline ?? '')
+      setSkillsInput((data?.skills ?? []).join(', '))
+      setYearsExperience(data?.years_experience != null ? String(data.years_experience) : '')
+      setCertificationsInput((data?.certifications ?? []).join(', '))
+      setServiceRadiusKm(data?.service_radius_km != null ? String(data.service_radius_km) : '')
       setSlug(data?.slug ?? '')
       setAvatarUrl(data?.avatar_url ?? '')
       setCoverPhotoUrl(data?.cover_photo_url ?? '')
@@ -124,6 +134,11 @@ export default function ProfileSettingsPage() {
         .update({
           name: name.trim(),
           bio: bio.trim() || null,
+          headline: headline.trim() || null,
+          skills: skillsInput.trim() ? skillsInput.split(',').map((s) => s.trim()).filter(Boolean) : null,
+          years_experience: yearsExperience.trim() ? parseInt(yearsExperience, 10) : null,
+          certifications: certificationsInput.trim() ? certificationsInput.split(',').map((s) => s.trim()).filter(Boolean) : null,
+          service_radius_km: serviceRadiusKm.trim() ? parseInt(serviceRadiusKm, 10) : null,
           slug: slug.trim() ? makeSlug(slug) : null,
           avatar_url: avatarUrl || null,
           cover_photo_url: coverPhotoUrl || null,
@@ -247,6 +262,69 @@ export default function ProfileSettingsPage() {
               value={bio}
               onChange={(e) => setBio(e.target.value)}
               placeholder="A little about you..."
+            />
+          </div>
+
+          <div>
+            <label className="block text-sm font-semibold mb-1">
+              Headline <span className="font-normal text-merqt-text-muted">(optional)</span>
+            </label>
+            <input
+              className="w-full border border-merqt-border rounded px-3 py-2 text-sm outline-none focus:border-merqt-indigo"
+              value={headline}
+              onChange={(e) => setHeadline(e.target.value)}
+              placeholder="e.g. Electrician, Web Designer, Furniture Maker"
+            />
+          </div>
+
+          <div>
+            <label className="block text-sm font-semibold mb-1">
+              Skills / specialties <span className="font-normal text-merqt-text-muted">(comma separated)</span>
+            </label>
+            <input
+              className="w-full border border-merqt-border rounded px-3 py-2 text-sm outline-none focus:border-merqt-indigo"
+              value={skillsInput}
+              onChange={(e) => setSkillsInput(e.target.value)}
+              placeholder="e.g. residential wiring, panel upgrades, emergency callouts"
+            />
+          </div>
+
+          <div className="flex gap-3">
+            <div className="flex-1">
+              <label className="block text-sm font-semibold mb-1">
+                Years experience <span className="font-normal text-merqt-text-muted">(optional)</span>
+              </label>
+              <input
+                type="number"
+                className="w-full border border-merqt-border rounded px-3 py-2 text-sm outline-none focus:border-merqt-indigo"
+                value={yearsExperience}
+                onChange={(e) => setYearsExperience(e.target.value)}
+                placeholder="12"
+              />
+            </div>
+            <div className="flex-1">
+              <label className="block text-sm font-semibold mb-1">
+                Service radius, km <span className="font-normal text-merqt-text-muted">(optional)</span>
+              </label>
+              <input
+                type="number"
+                className="w-full border border-merqt-border rounded px-3 py-2 text-sm outline-none focus:border-merqt-indigo"
+                value={serviceRadiusKm}
+                onChange={(e) => setServiceRadiusKm(e.target.value)}
+                placeholder="30"
+              />
+            </div>
+          </div>
+
+          <div>
+            <label className="block text-sm font-semibold mb-1">
+              Certifications <span className="font-normal text-merqt-text-muted">(comma separated, optional)</span>
+            </label>
+            <input
+              className="w-full border border-merqt-border rounded px-3 py-2 text-sm outline-none focus:border-merqt-indigo"
+              value={certificationsInput}
+              onChange={(e) => setCertificationsInput(e.target.value)}
+              placeholder="e.g. Licensed Electrician, OSHA Certified"
             />
           </div>
 

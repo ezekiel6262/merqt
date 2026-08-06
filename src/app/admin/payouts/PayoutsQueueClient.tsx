@@ -25,8 +25,8 @@ export function PayoutsQueueClient({ initialPayouts }: { initialPayouts: any[] }
       <div className="max-w-2xl mx-auto">
         <h1 className="font-serif text-2xl font-semibold text-merqt-text mb-1">Pending payouts</h1>
         <p className="text-sm text-merqt-text-muted mb-6">
-          Buyers have confirmed receipt on these orders and released their escrow payment - pay the seller directly
-          (bank transfer, Paystack dashboard, etc.) then mark it done here. Merqt doesn&apos;t move money to sellers
+          Clients have confirmed receipt on these orders and released their escrow payment - pay the business directly
+          (bank transfer, Paystack dashboard, etc.) then mark it done here. Merqt doesn&apos;t move money to businesses
           automatically yet.
         </p>
 
@@ -54,7 +54,7 @@ export function PayoutsQueueClient({ initialPayouts }: { initialPayouts: any[] }
                 Released {new Date(p.released_at).toLocaleDateString('en-NG', { day: 'numeric', month: 'short' })}
               </p>
               <Button variant="primary" className="w-full" disabled={busyId === p.id} onClick={() => markPaid(p.id)}>
-                {busyId === p.id ? 'Marking...' : "I've paid this seller"}
+                {busyId === p.id ? 'Marking...' : "I've paid this business"}
               </Button>
             </Card>
           ))}

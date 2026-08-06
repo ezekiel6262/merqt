@@ -443,7 +443,7 @@ function ActivityInner() {
                     )}
 
                     {isDelivered && o.payment_status === 'released' && (
-                      <p className="text-[11.5px] text-merqt-success-dark mt-1 mb-1">Payment released to the seller.</p>
+                      <p className="text-[11.5px] text-merqt-success-dark mt-1 mb-1">Payment released to the business.</p>
                     )}
 
                     {isDelivered && !hasReview && reviewing !== o.id && (
@@ -562,7 +562,7 @@ function ActivityInner() {
 
                     {o.dispute_status === 'reported' ? (
                       <p className="text-center text-sm text-merqt-ochre-dark font-semibold border-t border-merqt-border pt-3 mt-3">
-                        Reported - the seller has been notified
+                        Reported - the business has been notified
                       </p>
                     ) : reporting !== o.id ? (
                       <Button variant="ghost" className="w-full mt-2" onClick={() => setReporting(o.id)}>
@@ -598,11 +598,11 @@ function ActivityInner() {
             <div className={`border-b sm:border-b-0 sm:border-r border-merqt-border overflow-y-auto max-h-96 sm:max-h-none ${selectedConvoId ? 'hidden sm:block' : ''}`}>
               <div className="font-semibold text-sm p-4">Conversations</div>
               {conversations.length === 0 && (
-                <p className="px-4 pb-4 text-xs text-merqt-text-muted">No conversations yet. Message a seller from their profile.</p>
+                <p className="px-4 pb-4 text-xs text-merqt-text-muted">No conversations yet. Message a business from their profile.</p>
               )}
               {conversations.map((c) => {
                 const iAmBuyer = c.buyer && ownUserId && c.buyer_id === ownUserId
-                const otherName = iAmBuyer ? c.seller?.business_name : c.buyer?.name || 'Buyer'
+                const otherName = iAmBuyer ? c.seller?.business_name : c.buyer?.name || 'Client'
                 const otherAvatar = iAmBuyer ? c.seller?.logo_url : c.buyer?.avatar_url
                 const otherProfileHref = iAmBuyer
                   ? c.seller?.slug ? `/@${c.seller.slug}` : null
@@ -661,24 +661,24 @@ function ActivityInner() {
                       <Link href={selectedConvoProfileHref} className="flex items-center gap-2.5 hover:underline">
                         <Avatar
                           src={selectedConvoIAmBuyer ? selectedConvo.seller?.logo_url : selectedConvo.buyer?.avatar_url}
-                          name={selectedConvoIAmBuyer ? selectedConvo.seller?.business_name : selectedConvo.buyer?.name || 'Buyer'}
+                          name={selectedConvoIAmBuyer ? selectedConvo.seller?.business_name : selectedConvo.buyer?.name || 'Client'}
                           size={30}
                           shape={selectedConvoIAmBuyer ? 'square' : 'circle'}
                         />
                         <span className="font-semibold text-sm">
-                          {selectedConvoIAmBuyer ? selectedConvo.seller?.business_name : selectedConvo.buyer?.name || 'Buyer'}
+                          {selectedConvoIAmBuyer ? selectedConvo.seller?.business_name : selectedConvo.buyer?.name || 'Client'}
                         </span>
                       </Link>
                     ) : (
                       <>
                         <Avatar
                           src={selectedConvoIAmBuyer ? selectedConvo.seller?.logo_url : selectedConvo.buyer?.avatar_url}
-                          name={selectedConvoIAmBuyer ? selectedConvo.seller?.business_name : selectedConvo.buyer?.name || 'Buyer'}
+                          name={selectedConvoIAmBuyer ? selectedConvo.seller?.business_name : selectedConvo.buyer?.name || 'Client'}
                           size={30}
                           shape={selectedConvoIAmBuyer ? 'square' : 'circle'}
                         />
                         <span className="font-semibold text-sm">
-                          {selectedConvoIAmBuyer ? selectedConvo.seller?.business_name : selectedConvo.buyer?.name || 'Buyer'}
+                          {selectedConvoIAmBuyer ? selectedConvo.seller?.business_name : selectedConvo.buyer?.name || 'Client'}
                         </span>
                       </>
                     )}

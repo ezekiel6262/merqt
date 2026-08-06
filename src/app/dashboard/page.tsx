@@ -142,7 +142,7 @@ export default function DashboardPage() {
     setMaxBusinesses(userRow.max_businesses ?? 1)
 
     const { data: sellerRows } = await supabase
-      .from('sellers').select('*').eq('user_id', userRow.id).order('created_at', { ascending: true })
+      .from('sellers').select('*').eq('user_id', userRow.id).eq('is_personal_shim', false).order('created_at', { ascending: true })
     const allSellers = sellerRows ?? []
     setSellers(allSellers)
 
@@ -479,7 +479,7 @@ export default function DashboardPage() {
                   rows={3}
                   value={bizBio}
                   onChange={(e) => setBizBio(e.target.value)}
-                  placeholder="Tell buyers what you sell..."
+                  placeholder="Tell clients what you sell..."
                 />
               </div>
               {bizError && <p className="text-xs text-merqt-ochre-dark">{bizError}</p>}
@@ -521,7 +521,7 @@ export default function DashboardPage() {
               <h2 className="font-serif text-lg font-semibold text-merqt-text mb-2">Edit your business profile?</h2>
               <p className="text-sm text-merqt-text-muted mb-4 leading-relaxed">
                 Your business name and link can only be changed once every 30 days, and not while you have
-                an active order or an open dispute. Buyers may see a &quot;formerly known as&quot; note on your
+                an active order or an open dispute. Clients may see a &quot;formerly known as&quot; note on your
                 profile for 14 days after a change.
               </p>
               <div className="flex gap-2">
@@ -626,7 +626,7 @@ export default function DashboardPage() {
             >
               <h2 className="font-serif text-lg font-semibold text-merqt-text mb-2">Deactivate {seller.business_name}?</h2>
               <p className="text-sm text-merqt-text-muted mb-4 leading-relaxed">
-                Your business will be hidden from Discover and buyers won&apos;t be able to place new orders or requests.
+                Your business will be hidden from Discover and clients won&apos;t be able to place new orders or requests.
                 You can reactivate it any time. This is blocked if you have an active order or open dispute.
               </p>
               <div className="flex gap-2">
@@ -652,7 +652,7 @@ export default function DashboardPage() {
                 await supabase.from('sellers').update({ available_now }).eq('id', seller.id)
               }}
             />
-            I&apos;m available for urgent requests right now <span className="text-merqt-text-muted">(buyers can filter Discover to sellers who are free now)</span>
+            I&apos;m available for urgent requests right now <span className="text-merqt-text-muted">(clients can filter Discover to businesses who are free now)</span>
           </label>
         </Card>
 
@@ -761,7 +761,7 @@ export default function DashboardPage() {
                 <label className="block text-sm font-semibold mb-1">Description (optional)</label>
                 <textarea className="w-full border border-merqt-border rounded px-3 py-2 text-sm resize-none outline-none focus:border-merqt-indigo"
                   rows={2} value={description} onChange={(e) => setDescription(e.target.value)}
-                  placeholder="Any details buyers should know..." />
+                  placeholder="Any details clients should know..." />
               </div>
 
               <div>
@@ -793,7 +793,7 @@ export default function DashboardPage() {
 
               <label className="flex items-center gap-2 text-sm">
                 <input type="checkbox" checked={negotiable} onChange={(e) => setNegotiable(e.target.checked)} />
-                Allow buyers to make offers
+                Allow clients to make offers
               </label>
               {error && <p className="text-sm text-merqt-ochre-dark">{error}</p>}
               <Button variant="primary" className="w-full" size="lg" disabled={!name || !price || saving} onClick={addProduct}>

@@ -246,7 +246,7 @@ export function OrderClient({
                       rows={2}
                       value={offerMessage}
                       onChange={(e) => setOfferMessage(e.target.value)}
-                      placeholder="Note to seller (optional)"
+                      placeholder="Note to business (optional)"
                     />
                     {offerError && <p className="text-xs text-merqt-ochre-dark mb-2">{offerError}</p>}
                     <div className="flex gap-2">
@@ -292,7 +292,7 @@ export function OrderClient({
               placeholder="City" />
             <textarea className="w-full border border-merqt-border rounded px-3 py-2.5 text-sm resize-none outline-none focus:border-merqt-indigo mb-5"
               rows={2} value={note} onChange={(e) => setNote(e.target.value)}
-              placeholder="Note to seller (optional)" />
+              placeholder="Note to business (optional)" />
 
             <Button variant="primary" size="lg" className="w-full" onClick={() => setStep(1)}>Continue</Button>
           </Card>
@@ -309,7 +309,7 @@ export function OrderClient({
             <button onClick={() => setPayment('direct')}
               className={`w-full text-left p-3.5 rounded-card border-[1.5px] ${payment === 'direct' ? 'border-merqt-indigo bg-merqt-indigo-soft' : 'border-merqt-border bg-merqt-surface'}`}>
               <p className="text-sm font-semibold mb-0.5">Direct to seller</p>
-              <p className="text-xs text-merqt-text-muted">Pay the seller directly, outside Merqt.</p>
+              <p className="text-xs text-merqt-text-muted">Pay the business directly, outside Merqt.</p>
             </button>
             <div className="flex gap-2.5 mt-5">
               <Button variant="ghost" size="lg" onClick={() => setStep(0)}>Back</Button>

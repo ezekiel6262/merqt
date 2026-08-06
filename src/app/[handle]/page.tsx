@@ -21,7 +21,7 @@ export default async function ProfilePage({
     .eq('slug', slug)
     .single()
 
-  if (!seller) notFound()
+  if (!seller || seller.is_personal_shim) notFound()
 
   if (seller.deactivated_at) {
     return (

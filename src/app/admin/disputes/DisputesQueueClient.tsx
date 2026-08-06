@@ -25,7 +25,7 @@ export function DisputesQueueClient({ initialDisputes }: { initialDisputes: any[
     <div className="min-h-screen bg-merqt-bg py-8 px-5">
       <div className="max-w-2xl mx-auto">
         <h1 className="font-serif text-2xl font-semibold text-merqt-text mb-1">Open disputes</h1>
-        <p className="text-sm text-merqt-text-muted mb-6">Orders a buyer has reported a problem with, across the whole platform.</p>
+        <p className="text-sm text-merqt-text-muted mb-6">Orders a client has reported a problem with, across the whole platform.</p>
 
         {disputes.length === 0 && (
           <Card className="p-8 text-center">
@@ -40,7 +40,7 @@ export function DisputesQueueClient({ initialDisputes }: { initialDisputes: any[
                 <div>
                   <p className="font-semibold text-sm">{d.product?.name}</p>
                   <p className="text-xs text-merqt-text-muted">
-                    {d.buyer?.name || 'A buyer'} vs {d.seller?.business_name}
+                    {d.buyer?.name || 'A client'} vs {d.seller?.business_name}
                   </p>
                 </div>
                 <p className="font-mono text-sm font-semibold text-merqt-indigo">{formatNaira(d.total_amount)}</p>

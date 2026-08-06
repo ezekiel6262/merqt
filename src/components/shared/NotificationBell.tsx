@@ -20,6 +20,7 @@ function messageFor(n: any): string {
     case 'comment': return `${actorName} commented on your post`
     case 'request_accepted': return `${actorName} can help with your request`
     case 'offer_accepted': return `${actorName} accepted your offer`
+    case 'project_confirmation_requested': return `${actorName} tagged you as a client on a project - confirm it happened`
     default: return `${actorName} sent you an update`
   }
 }

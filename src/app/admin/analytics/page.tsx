@@ -5,12 +5,12 @@ export const dynamic = 'force-dynamic'
 
 const AGENT_LABELS: Record<string, string> = {
   onboarding_agent: 'Onboarding',
-  concierge_agent: 'Buyer concierge',
+  concierge_agent: 'Client concierge',
   moderation_agent: 'Listing moderation',
   shepherd_agent: 'Order-flow shepherd',
   review_intelligence_agent: 'Review intelligence',
   identity_verification_agent: 'Identity verification',
-  seller_growth_agent: 'Seller growth',
+  seller_growth_agent: 'Business growth',
   feed_curation_agent: 'Feed curation',
 }
 
@@ -117,7 +117,7 @@ export default async function AdminAnalyticsPage() {
         <Card className="p-4 mb-5">
           <p className="text-sm font-semibold mb-3">Growth (last 14 days)</p>
           <GrowthRow label="New signups" buckets={signupBuckets} color="bg-merqt-indigo" />
-          <GrowthRow label="New sellers" buckets={sellerBuckets} color="bg-merqt-ochre" />
+          <GrowthRow label="New businesses" buckets={sellerBuckets} color="bg-merqt-ochre" />
           <GrowthRow label="Orders placed" buckets={orderBuckets} color="bg-merqt-success" />
         </Card>
 

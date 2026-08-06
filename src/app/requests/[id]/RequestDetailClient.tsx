@@ -71,7 +71,7 @@ export function RequestDetailClient({ request }: { request: any }) {
   return (
     <div className="min-h-screen bg-merqt-bg py-8 px-5">
       <div className="max-w-2xl mx-auto">
-        <Link href="/discover" className="text-xs font-semibold text-merqt-indigo mb-4 inline-block">
+        <Link href="/requests" className="text-xs font-semibold text-merqt-indigo mb-4 inline-block">
           ← Back to requests
         </Link>
 
@@ -79,9 +79,9 @@ export function RequestDetailClient({ request }: { request: any }) {
           <div className="flex justify-between items-start mb-3">
             {request.buyer?.slug ? (
               <Link href={`/u/${request.buyer.slug}`} className="flex items-center gap-2.5">
-                <Avatar src={request.buyer?.avatar_url} name={request.buyer?.name || 'Buyer'} size={40} />
+                <Avatar src={request.buyer?.avatar_url} name={request.buyer?.name || 'Client'} size={40} />
                 <div>
-                  <div className="text-sm font-semibold">{request.buyer?.name || 'Buyer'}</div>
+                  <div className="text-sm font-semibold">{request.buyer?.name || 'Client'}</div>
                   <div className="text-xs text-merqt-text-muted">
                     {request.location && `${request.location} · `}
                     {new Date(request.created_at).toLocaleDateString('en-NG', { day: 'numeric', month: 'short' })}
@@ -90,9 +90,9 @@ export function RequestDetailClient({ request }: { request: any }) {
               </Link>
             ) : (
               <div className="flex items-center gap-2.5">
-                <Avatar src={request.buyer?.avatar_url} name={request.buyer?.name || 'Buyer'} size={40} />
+                <Avatar src={request.buyer?.avatar_url} name={request.buyer?.name || 'Client'} size={40} />
                 <div>
-                  <div className="text-sm font-semibold">{request.buyer?.name || 'Buyer'}</div>
+                  <div className="text-sm font-semibold">{request.buyer?.name || 'Client'}</div>
                   <div className="text-xs text-merqt-text-muted">
                     {request.location && `${request.location} · `}
                     {new Date(request.created_at).toLocaleDateString('en-NG', { day: 'numeric', month: 'short' })}

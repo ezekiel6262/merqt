@@ -92,6 +92,7 @@ export function Navbar() {
         <nav className="hidden md:flex items-center gap-0.5">
           <Link href="/" className={linkClass('/')}>Home</Link>
           <Link href="/discover" className={linkClass('/discover')}>Discover</Link>
+          <Link href="/requests" className={linkClass('/requests')}>Requests</Link>
           <Link href="/network" className={linkClass('/network')}>Network</Link>
 
           {isSignedIn && (
@@ -114,7 +115,7 @@ export function Navbar() {
               href="/onboarding"
               className="ml-2 bg-merqt-indigo text-merqt-surface rounded px-3 py-1.5 text-xs font-semibold whitespace-nowrap"
             >
-              {isSeller ? '+ Add a business' : 'Become a seller'}
+              {isSeller ? '+ Add a business' : 'Become a business'}
             </Link>
           )}
         </nav>
@@ -150,6 +151,15 @@ export function Navbar() {
             <path d="m20 20-3.5-3.5" />
           </svg>
           <span className="text-[9.5px] font-semibold">Discover</span>
+        </Link>
+
+        <Link href="/requests" className={tabClass('/requests')}>
+          <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+            <path d="M9 3h6a1 1 0 0 1 1 1v1H8V4a1 1 0 0 1 1-1z" />
+            <rect x="5" y="5" width="14" height="16" rx="2" />
+            <path d="M9 12h6M9 16h4" />
+          </svg>
+          <span className="text-[9.5px] font-semibold">Requests</span>
         </Link>
 
         <Link href="/network" className={tabClass('/network')}>

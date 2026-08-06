@@ -64,7 +64,7 @@ export function VerificationQueueClient({ initialSubmissions }: { initialSubmiss
                   <textarea
                     value={rejectDrafts[s.id] ?? ''}
                     onChange={(e) => setRejectDrafts((prev) => ({ ...prev, [s.id]: e.target.value }))}
-                    placeholder="Reason for rejection (shown to the seller)"
+                    placeholder="Reason for rejection (shown to the business)"
                     className="w-full min-h-[56px] border border-merqt-border rounded px-3 py-2 text-sm resize-none outline-none focus:border-merqt-indigo mb-2.5"
                   />
                   <div className="flex gap-2">
