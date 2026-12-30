@@ -23,8 +23,8 @@ const plexMono = IBM_Plex_Mono({
 })
 
 export const metadata: Metadata = {
-  title: 'Merqt - Your trade, your reputation',
-  description: 'Discover trusted businesses across Nigeria.',
+  title: 'Merqt: where independent businesses get found',
+  description: 'Find plumbers, chefs, cleaners, food sellers and other independent businesses near you, anywhere in Nigeria.',
 }
 
 export default function RootLayout({

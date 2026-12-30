@@ -8,8 +8,9 @@ import { useUser } from '@clerk/nextjs'
 import { useSupabaseClient } from '@/lib/supabase/client'
 import { PUBLIC_SELLER_COLUMNS } from '@/lib/sellerColumns'
 import { ensureUserRow } from '@/lib/ensureUser'
-import { haversineKm } from '@/lib/geo'
+import { distanceText, matchPlace, nearestPlace } from '@/lib/places'
 import { useGeolocation } from '@/lib/useGeolocation'
+import { HomeSearch } from '@/components/shared/HomeSearch'
 import { Button } from '@/components/ui/Button'
 import { Card } from '@/components/ui/Card'
 import { Skeleton } from '@/components/ui/Skeleton'
@@ -23,6 +24,10 @@ function timeAgoShort(dateStr: string) {
   if (hours < 24) return `${hours}h`
   return `${Math.floor(hours / 24)}d`
 }
+
+const aroundMe = (point: { lat: number; lng: number }) => ({ where: nearestPlace(point), point, radiusKm: 30 })
+const byDistance = (a: { distanceKm: number | null }, b: { distanceKm: number | null }) =>
+  (a.distanceKm ?? 9999) - (b.distanceKm ?? 9999)
 
 export default function Home() {
   const { user } = useUser()
@@ -49,10 +54,10 @@ export default function Home() {
         .select('*, author:users(name, avatar_url, slug), seller:sellers(business_name, slug, logo_url, category), original:posts!repost_of_post_id(*, author:users(name, avatar_url, slug), seller:sellers(business_name, slug, logo_url, category))')
         .order('created_at', { ascending: false }).limit(20),
       supabase.from('sellers').select(PUBLIC_SELLER_COLUMNS).eq('is_personal_shim', false).is('deactivated_at', null).order('rating', { ascending: false }).limit(4),
-      supabase.from('sellers').select('id, business_name, slug, logo_url, category, city, rating, order_count, latitude, longitude')
-        .eq('is_personal_shim', false).is('deactivated_at', null).not('latitude', 'is', null).limit(100),
-      supabase.from('users').select('id, name, avatar_url, slug, latitude, longitude')
-        .eq('location_visible', true).not('latitude', 'is', null).limit(100),
+      supabase.from('sellers').select('id, business_name, slug, logo_url, category, trade, city, state, area, service_areas, rating, order_count, latitude, longitude')
+        .eq('is_personal_shim', false).is('deactivated_at', null).not('state', 'is', null).limit(100),
+      supabase.from('users').select('id, name, avatar_url, slug, category, trade, headline, state, area, service_areas, service_radius_km, latitude, longitude')
+        .or('headline.not.is.null,category.not.is.null').or('latitude.not.is.null,state.not.is.null').limit(100),
     ])
     setPostCandidates(postRows ?? [])
     setPosts((postRows ?? []).slice(0, 8))
@@ -132,8 +137,9 @@ export default function Home() {
   const nearbySellers = useMemo(() => {
     if (!myLocation) return []
     return nearbySellerCandidates
-      .map((s) => ({ ...s, distanceKm: haversineKm(myLocation.lat, myLocation.lng, s.latitude, s.longitude) }))
-      .sort((a, b) => a.distanceKm - b.distanceKm)
+      .map((s) => ({ ...s, ...matchPlace(s, aroundMe(myLocation)) }))
+      .filter((s) => s.matches)
+      .sort(byDistance)
       .slice(0, 4)
   }, [myLocation, nearbySellerCandidates])
 
@@ -141,8 +147,9 @@ export default function Home() {
     if (!myLocation) return []
     return nearbyUserCandidates
       .filter((u) => u.id !== ownUserId)
-      .map((u) => ({ ...u, distanceKm: haversineKm(myLocation.lat, myLocation.lng, u.latitude, u.longitude) }))
-      .sort((a, b) => a.distanceKm - b.distanceKm)
+      .map((u) => ({ ...u, ...matchPlace(u, aroundMe(myLocation)) }))
+      .filter((u) => u.matches)
+      .sort(byDistance)
       .slice(0, 4)
   }, [myLocation, nearbyUserCandidates, ownUserId])
 
@@ -172,6 +179,7 @@ export default function Home() {
 
   if (loading) return (
     <div className="min-h-screen bg-merqt-bg py-7 px-5">
+      <HomeSearch />
       <div className="max-w-6xl mx-auto grid grid-cols-1 lg:grid-cols-[300px_1fr_300px] gap-5">
         <div className="space-y-2.5">
           <Skeleton className="h-5 w-32 mb-1" />
@@ -191,6 +199,7 @@ export default function Home() {
 
   return (
     <div className="min-h-screen bg-merqt-bg py-7 px-5">
+      <HomeSearch />
       <div className="max-w-6xl mx-auto grid grid-cols-1 lg:grid-cols-[300px_1fr_300px] gap-5">
 
         {/* Professionals around you */}
@@ -207,7 +216,7 @@ export default function Home() {
                 </Button>
               </Card>
             ) : nearbyBuyers.length === 0 ? (
-              <p className="text-xs text-merqt-text-muted">No nearby professionals sharing their location yet.</p>
+              <p className="text-xs text-merqt-text-muted">No professionals listed near you yet.</p>
             ) : (
               <div className="flex flex-col gap-2">
                 {nearbyBuyers.map((b) => {
@@ -216,7 +225,7 @@ export default function Home() {
                       <Avatar src={b.avatar_url} name={b.name || 'Professional'} size={32} />
                       <div className="min-w-0">
                         <div className="text-[12.5px] font-semibold truncate">{b.name || 'Professional'}</div>
-                        <div className="text-[11px] text-merqt-text-muted">{b.distanceKm < 1 ? 'Nearby' : `${b.distanceKm.toFixed(1)} km away`}</div>
+                        <div className="text-[11px] text-merqt-text-muted">{[b.trade ?? b.category, distanceText(b)].filter(Boolean).join(' · ')}</div>
                       </div>
                     </div>
                   )
@@ -340,7 +349,7 @@ export default function Home() {
                 </Button>
               </Card>
             ) : nearbySellers.length === 0 ? (
-              <p className="text-xs text-merqt-text-muted">No businesses with a set location nearby yet.</p>
+              <p className="text-xs text-merqt-text-muted">No businesses listed near you yet.</p>
             ) : (
               <div className="flex flex-col gap-2.5">
                 {nearbySellers.map((s) => (
@@ -350,10 +359,10 @@ export default function Home() {
                         <Avatar src={s.logo_url} name={s.business_name} size={40} shape="square" />
                         <div className="min-w-0 flex-1">
                           <div className="text-[13px] font-semibold truncate">{s.business_name}</div>
-                          <div className="text-[11.5px] text-merqt-text-muted truncate">{s.category} · {s.city}</div>
+                          <div className="text-[11.5px] text-merqt-text-muted truncate">{s.trade ?? s.category} · {s.city}</div>
                         </div>
                       </div>
-                      <div className="text-[11px] text-merqt-text-muted">{s.distanceKm < 1 ? 'Nearby' : `${s.distanceKm.toFixed(1)} km away`}</div>
+                      <div className="text-[11px] text-merqt-text-muted">{distanceText(s)}</div>
                     </Card>
                   </Link>
                 ))}
@@ -373,7 +382,7 @@ export default function Home() {
                     <Avatar src={s.logo_url} name={s.business_name} size={44} shape="square" />
                     <div className="min-w-0 flex-1">
                       <div className="text-[13px] font-semibold truncate">{s.business_name}</div>
-                      <div className="text-[11.5px] text-merqt-text-muted truncate">{s.category} · {s.city}</div>
+                      <div className="text-[11.5px] text-merqt-text-muted truncate">{s.trade ?? s.category} · {s.city}</div>
                     </div>
                   </div>
                   <div className="flex gap-3 font-mono text-[11.5px] text-merqt-text-muted">

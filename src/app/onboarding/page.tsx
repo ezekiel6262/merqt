@@ -9,7 +9,9 @@ import { useSupabaseClient } from '@/lib/supabase/client'
 import { ensureUserRow } from '@/lib/ensureUser'
 import { makeSlug } from '@/lib/slug'
 import { getInitials } from '@/lib/format'
-import { CATEGORIES, CITIES } from '@/lib/constants'
+import { placeLabel } from '@/lib/places'
+import { TradeSelect } from '@/components/shared/TradeSelect'
+import { PlaceFields, ServiceAreas } from '@/components/shared/PlaceFields'
 import { Button } from '@/components/ui/Button'
 import { Card } from '@/components/ui/Card'
 import { StepDots } from '@/components/ui/StepDots'
@@ -25,7 +27,10 @@ type Draft = {
   businessName: string
   logoUrl: string
   category: string
-  city: string
+  trade: string | null
+  state: string
+  area: string
+  serviceAreas: string[]
   address: string
   phone: string
   noPhysicalOffice: boolean
@@ -45,7 +50,11 @@ export default function OnboardingPage() {
   const [businessName, setBusinessName] = useState('')
   const [logoUrl, setLogoUrl] = useState('')
   const [category, setCategory] = useState('')
-  const [city, setCity] = useState('')
+  const [trade, setTrade] = useState<string | null>(null)
+  const [state, setState] = useState('')
+  const [area, setArea] = useState('')
+  const [serviceAreas, setServiceAreas] = useState<string[]>([])
+  const city = state && placeLabel({ state, area: area.trim() || undefined })
   const [address, setAddress] = useState('')
   const [phone, setPhone] = useState('')
   const [noPhysicalOffice, setNoPhysicalOffice] = useState(false)
@@ -91,7 +100,7 @@ export default function OnboardingPage() {
       const res = await fetch('/api/agents/onboarding/verify-place', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ placeId: selectedPlace.placeId, businessName, category, city }),
+        body: JSON.stringify({ placeId: selectedPlace.placeId, businessName, category: trade ?? category, city }),
       })
       const data = await res.json()
       if (data.place) {
@@ -115,26 +124,30 @@ export default function OnboardingPage() {
       if (draft.businessName) setBusinessName(draft.businessName)
       if (draft.logoUrl) setLogoUrl(draft.logoUrl)
       if (draft.category) setCategory(draft.category)
-      if (draft.city) setCity(draft.city)
+      if (draft.trade) setTrade(draft.trade)
+      if (draft.state) setState(draft.state)
+      if (draft.area) setArea(draft.area)
+      if (Array.isArray(draft.serviceAreas)) setServiceAreas(draft.serviceAreas)
       if (draft.address) setAddress(draft.address)
       if (draft.phone) setPhone(draft.phone)
       if (draft.noPhysicalOffice) setNoPhysicalOffice(draft.noPhysicalOffice)
       if (draft.bio) setBio(draft.bio)
       if (draft.whatsapp) setWhatsapp(draft.whatsapp)
-      if (typeof draft.step === 'number') setStep(draft.step)
+      // Drafts from before states existed go back to the first step for one.
+      if (typeof draft.step === 'number') setStep(draft.state ? draft.step : 0)
     } catch {
       // corrupted or unavailable storage - just start fresh
     }
   }, [])
 
   useEffect(() => {
-    const draft: Draft = { step, businessName, logoUrl, category, city, address, phone, noPhysicalOffice, bio, whatsapp }
+    const draft: Draft = { step, businessName, logoUrl, category, trade, state, area, serviceAreas, address, phone, noPhysicalOffice, bio, whatsapp }
     try {
       localStorage.setItem(DRAFT_KEY, JSON.stringify(draft))
     } catch {
       // storage unavailable (private browsing etc.) - progress just won't survive a refresh
     }
-  }, [step, businessName, logoUrl, category, city, address, phone, noPhysicalOffice, bio, whatsapp])
+  }, [step, businessName, logoUrl, category, trade, state, area, serviceAreas, address, phone, noPhysicalOffice, bio, whatsapp])
 
   useEffect(() => {
     async function checkLimit() {
@@ -176,7 +189,11 @@ export default function OnboardingPage() {
         slug: makeSlug(businessName),
         bio: bio || null,
         category,
+        trade,
         city,
+        state,
+        area: area.trim() || null,
+        service_areas: serviceAreas,
         whatsapp: whatsapp || null,
         address: noPhysicalOffice ? null : address || null,
         phone: phone || null,
@@ -294,32 +311,22 @@ export default function OnboardingPage() {
             </div>
 
             <div>
-              <label className="block text-sm font-semibold mb-1">Category</label>
-              <select
-                className="w-full border border-merqt-border rounded px-3 py-2 text-sm outline-none focus:border-merqt-indigo"
-                value={category}
-                onChange={(e) => setCategory(e.target.value)}
-              >
-                <option value="">Select a category</option>
-                {CATEGORIES.map((c) => (
-                  <option key={c} value={c}>{c}</option>
-                ))}
-              </select>
+              <label className="block text-sm font-semibold mb-1">What do you do?</label>
+              <TradeSelect
+                label="What do you do?"
+                emptyLabel="Select your trade"
+                value={{ category, trade }}
+                onChange={(next) => { setCategory(next.category); setTrade(next.trade) }}
+              />
             </div>
 
             <div>
-              <label className="block text-sm font-semibold mb-1">City</label>
-              <select
-                className="w-full border border-merqt-border rounded px-3 py-2 text-sm outline-none focus:border-merqt-indigo"
-                value={city}
-                onChange={(e) => setCity(e.target.value)}
-              >
-                <option value="">Select your city</option>
-                {CITIES.map((c) => (
-                  <option key={c} value={c}>{c}</option>
-                ))}
-              </select>
+              <label className="block text-sm font-semibold mb-1">Where are you based?</label>
+              <PlaceFields state={state} area={area} onChange={(s, a) => { setState(s); setArea(a) }} />
+              <p className="text-xs text-merqt-text-muted mt-1">Pick a suggestion or type your own. Adding your area helps people near you find you.</p>
             </div>
+
+            <ServiceAreas value={serviceAreas} onChange={setServiceAreas} />
 
             <Button variant="primary" size="lg" className="w-full" disabled={!basicsValid} onClick={() => setStep(1)}>
               Continue
@@ -511,7 +518,7 @@ export default function OnboardingPage() {
               )}
               <div>
                 <p className="font-semibold text-sm">{businessName}</p>
-                <p className="text-xs text-merqt-text-muted">{category} · {city}</p>
+                <p className="text-xs text-merqt-text-muted">{trade ?? category} · {city}</p>
               </div>
             </div>
 

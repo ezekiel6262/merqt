@@ -44,7 +44,7 @@ export function VerificationQueueClient({ initialSubmissions }: { initialSubmiss
               <div className="flex justify-between items-start mb-3">
                 <div>
                   <p className="font-semibold text-sm">{s.business_name}</p>
-                  <p className="text-xs text-merqt-text-muted">{s.category} · {s.city}</p>
+                  <p className="text-xs text-merqt-text-muted">{s.trade ?? s.category} · {s.city}</p>
                 </div>
                 <span className="text-[11px] font-semibold px-2.5 py-1 rounded bg-merqt-indigo-soft text-merqt-indigo-dark">Pending</span>
               </div>

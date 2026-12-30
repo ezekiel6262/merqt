@@ -75,7 +75,7 @@ export default function NetworkPage() {
 
     const { data: followRows } = await supabase
       .from('follows')
-      .select('seller_id, followee_user_id, sellers(id, business_name, slug, category, city, logo_url), followee:users!followee_user_id(id, name, slug, avatar_url)')
+      .select('seller_id, followee_user_id, sellers(id, business_name, slug, category, trade, city, logo_url), followee:users!followee_user_id(id, name, slug, avatar_url)')
       .eq('follower_id', userRow.id)
     const followedSellers = (followRows ?? []).map((f: any) => f.sellers).filter(Boolean)
     const followedPeople = (followRows ?? []).map((f: any) => f.followee).filter(Boolean)
@@ -106,7 +106,7 @@ export default function NetworkPage() {
     const excludeIds = [...followedSellers.map((s: any) => s.id), ...mySellers.map((s: any) => s.id)].filter(Boolean)
     const { data: recRows } = await supabase
       .from('sellers')
-      .select('id, business_name, slug, category, city, logo_url')
+      .select('id, business_name, slug, category, trade, city, logo_url')
       .eq('is_personal_shim', false)
       .is('deactivated_at', null)
       .order('rating', { ascending: false })
@@ -206,7 +206,7 @@ export default function NetworkPage() {
                     <SellerThumb name={s.business_name} logoUrl={s.logo_url} />
                     <div className="min-w-0 flex-1">
                       <div className="text-[13px] font-semibold truncate">{s.business_name}</div>
-                      <div className="text-[11.5px] text-merqt-text-muted truncate">{s.category} · {s.city}</div>
+                      <div className="text-[11.5px] text-merqt-text-muted truncate">{s.trade ?? s.category} · {s.city}</div>
                     </div>
                   </Link>
                   <div className="flex gap-2">
@@ -406,7 +406,7 @@ export default function NetworkPage() {
                   <SellerThumb name={s.business_name} logoUrl={s.logo_url} />
                   <div className="min-w-0 flex-1">
                     <div className="text-[13px] font-semibold truncate">{s.business_name}</div>
-                    <div className="text-[11.5px] text-merqt-text-muted truncate">{s.category} · {s.city}</div>
+                    <div className="text-[11.5px] text-merqt-text-muted truncate">{s.trade ?? s.category} · {s.city}</div>
                   </div>
                 </a>
                 <button

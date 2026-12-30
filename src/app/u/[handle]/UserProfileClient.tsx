@@ -10,6 +10,7 @@ import { getInitials, timeAgo } from '@/lib/format'
 import { useSupabaseClient } from '@/lib/supabase/client'
 import { ensureUserRow } from '@/lib/ensureUser'
 import { resolveOrCreateOwnSellerId, resolveSellerIdForMessaging } from '@/lib/shimSeller'
+import { NATIONWIDE, locationLabel } from '@/lib/places'
 import { Button } from '@/components/ui/Button'
 import { Avatar } from '@/components/ui/Avatar'
 
@@ -349,6 +350,11 @@ export function UserProfileClient({
                       {profileUser.reputation_tier ?? 'New'}
                     </span>
                   </div>
+                  {(profileUser.category || profileUser.state) && (
+                    <p className="text-sm text-merqt-text-muted mb-1">
+                      {[profileUser.trade ?? profileUser.category, locationLabel(profileUser)].filter(Boolean).join(' · ')}
+                    </p>
+                  )}
                   {profileUser.headline && (
                     <p className="text-sm font-semibold text-merqt-text-muted mb-1">{profileUser.headline}</p>
                   )}
@@ -403,6 +409,12 @@ export function UserProfileClient({
                 )}
               </div>
             </div>
+
+            {profileUser.service_areas?.length > 0 && (
+              <p className="text-sm text-merqt-text-muted mb-4">
+                <span className="font-semibold text-merqt-text">Serves:</span> {profileUser.service_areas.map((a: string) => (a === NATIONWIDE ? 'All of Nigeria' : a)).join(' · ')}
+              </p>
+            )}
 
             {profileUser.bio && (
               <p className="text-[14.5px] leading-relaxed text-merqt-text border-t border-merqt-border pt-4">

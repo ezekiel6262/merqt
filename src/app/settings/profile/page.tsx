@@ -9,9 +9,12 @@ import { CldUploadWidget } from 'next-cloudinary'
 import { useSupabaseClient } from '@/lib/supabase/client'
 import { ensureUserRow } from '@/lib/ensureUser'
 import { makeSlug } from '@/lib/slug'
+import { resolveOrCreateOwnSellerId } from '@/lib/shimSeller'
 import { getInitials } from '@/lib/format'
 import { Button } from '@/components/ui/Button'
 import { Card } from '@/components/ui/Card'
+import { TradeSelect } from '@/components/shared/TradeSelect'
+import { PlaceFields, ServiceAreas } from '@/components/shared/PlaceFields'
 
 export default function ProfileSettingsPage() {
   const { user } = useUser()
@@ -27,6 +30,11 @@ export default function ProfileSettingsPage() {
   const [yearsExperience, setYearsExperience] = useState('')
   const [certificationsInput, setCertificationsInput] = useState('')
   const [serviceRadiusKm, setServiceRadiusKm] = useState('')
+  const [category, setCategory] = useState('')
+  const [trade, setTrade] = useState<string | null>(null)
+  const [state, setState] = useState('')
+  const [area, setArea] = useState('')
+  const [serviceAreas, setServiceAreas] = useState<string[]>([])
   const [slug, setSlug] = useState('')
   const [avatarUrl, setAvatarUrl] = useState('')
   const [coverPhotoUrl, setCoverPhotoUrl] = useState('')
@@ -54,7 +62,7 @@ export default function ProfileSettingsPage() {
       if (!user) return
       const id = await ensureUserRow(supabase, user)
       const { data } = await supabase.from('users')
-        .select('name, bio, headline, skills, years_experience, certifications, service_radius_km, slug, avatar_url, cover_photo_url, name_changed_at, slug_changed_at, network_visible, location_visible')
+        .select('name, bio, headline, skills, years_experience, certifications, service_radius_km, category, trade, state, area, service_areas, slug, avatar_url, cover_photo_url, name_changed_at, slug_changed_at, network_visible, location_visible')
         .eq('id', id).single()
       setUserId(id)
       setName(data?.name ?? '')
@@ -64,6 +72,11 @@ export default function ProfileSettingsPage() {
       setYearsExperience(data?.years_experience != null ? String(data.years_experience) : '')
       setCertificationsInput((data?.certifications ?? []).join(', '))
       setServiceRadiusKm(data?.service_radius_km != null ? String(data.service_radius_km) : '')
+      setCategory(data?.category ?? '')
+      setTrade(data?.trade ?? null)
+      setState(data?.state ?? '')
+      setArea(data?.area ?? '')
+      setServiceAreas(data?.service_areas ?? [])
       setSlug(data?.slug ?? '')
       setAvatarUrl(data?.avatar_url ?? '')
       setCoverPhotoUrl(data?.cover_photo_url ?? '')
@@ -131,6 +144,14 @@ export default function ProfileSettingsPage() {
     setError('')
     setSaved(false)
     try {
+      // Someone offering a service needs a page people can open.
+      let link = slug.trim() ? makeSlug(slug) : null
+      if (!link && category) {
+        link = makeSlug(name)
+        const { data: taken } = await supabase.from('users').select('id').eq('slug', link).maybeSingle()
+        if (!link || taken) link = `${link || 'member'}-${crypto.randomUUID().slice(0, 4)}`
+      }
+
       const { error: updateErr } = await supabase
         .from('users')
         .update({
@@ -141,7 +162,12 @@ export default function ProfileSettingsPage() {
           years_experience: yearsExperience.trim() ? parseInt(yearsExperience, 10) : null,
           certifications: certificationsInput.trim() ? certificationsInput.split(',').map((s) => s.trim()).filter(Boolean) : null,
           service_radius_km: serviceRadiusKm.trim() ? parseInt(serviceRadiusKm, 10) : null,
-          slug: slug.trim() ? makeSlug(slug) : null,
+          category: category || null,
+          trade,
+          state: state || null,
+          area: area.trim() || null,
+          service_areas: serviceAreas,
+          slug: link,
           avatar_url: avatarUrl || null,
           cover_photo_url: coverPhotoUrl || null,
           network_visible: networkVisible,
@@ -152,9 +178,13 @@ export default function ProfileSettingsPage() {
         if (updateErr.code === '23505') throw new Error('That profile link is already taken - try another.')
         throw updateErr
       }
+      setSlug(link ?? '')
+      // Messages are addressed to a seller record, so without one they could
+      // be found but not contacted.
+      if (category) await resolveOrCreateOwnSellerId(supabase, userId, name.trim())
       setSaved(true)
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Something went wrong')
+      setError((err as { message?: string })?.message ?? 'Something went wrong')
     } finally {
       setSaving(false)
     }
@@ -266,6 +296,30 @@ export default function ProfileSettingsPage() {
               placeholder="A little about you..."
             />
           </div>
+
+          <div>
+            <label className="block text-sm font-semibold mb-1">
+              What do you do? <span className="font-normal text-merqt-text-muted">(optional)</span>
+            </label>
+            <TradeSelect
+              label="What do you do?"
+              emptyLabel="I don't offer a service"
+              value={{ category, trade }}
+              onChange={(next) => { setCategory(next.category); setTrade(next.trade) }}
+            />
+            <p className="text-xs text-merqt-text-muted mt-1">
+              Work for yourself without a business? Choose your trade and you&apos;ll show up when people search for it.
+            </p>
+          </div>
+
+          <div>
+            <label className="block text-sm font-semibold mb-1">
+              Where are you based? <span className="font-normal text-merqt-text-muted">(shown on your profile)</span>
+            </label>
+            <PlaceFields state={state} area={area} onChange={(s, a) => { setState(s); setArea(a) }} />
+          </div>
+
+          <ServiceAreas value={serviceAreas} onChange={setServiceAreas} />
 
           <div>
             <label className="block text-sm font-semibold mb-1">

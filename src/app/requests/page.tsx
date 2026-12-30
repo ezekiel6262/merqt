@@ -14,7 +14,7 @@ export default async function RequestsPage() {
 
   const { data: availableNow } = await supabase
     .from('sellers')
-    .select('id, business_name, slug, logo_url, category')
+    .select('id, business_name, slug, logo_url, category, trade')
     .eq('available_now', true)
     .eq('is_personal_shim', false)
     .is('deactivated_at', null)

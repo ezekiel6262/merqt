@@ -6,7 +6,9 @@ import { useSupabaseClient } from '@/lib/supabase/client'
 import Link from 'next/link'
 import { formatNaira } from '@/lib/format'
 import { makeSlug } from '@/lib/slug'
-import { CATEGORIES, CITIES } from '@/lib/constants'
+import { placeLabel } from '@/lib/places'
+import { TradeSelect } from '@/components/shared/TradeSelect'
+import { PlaceFields, ServiceAreas } from '@/components/shared/PlaceFields'
 import { IDENTITY_FILE_TYPES, IDENTITY_MAX_BYTES } from '@/lib/identityDocuments'
 import { resolveActiveSellerId, setStoredActiveSellerId } from '@/lib/activeSeller'
 import { Button } from '@/components/ui/Button'
@@ -45,7 +47,10 @@ export default function DashboardPage() {
   const [bizSlug, setBizSlug] = useState('')
   const [bizBio, setBizBio] = useState('')
   const [bizCategory, setBizCategory] = useState('')
-  const [bizCity, setBizCity] = useState('')
+  const [bizTrade, setBizTrade] = useState<string | null>(null)
+  const [bizState, setBizState] = useState('')
+  const [bizArea, setBizArea] = useState('')
+  const [bizServiceAreas, setBizServiceAreas] = useState<string[]>([])
   const [bizSaving, setBizSaving] = useState(false)
   const [bizError, setBizError] = useState('')
   const [bizSaved, setBizSaved] = useState(false)
@@ -81,7 +86,15 @@ export default function DashboardPage() {
           slug: makeSlug(bizSlug),
           bio: bizBio.trim() || null,
           category: bizCategory,
-          city: bizCity,
+          trade: bizTrade,
+          city: placeLabel({ state: bizState, area: bizArea.trim() || undefined }),
+          state: bizState,
+          area: bizArea.trim() || null,
+          service_areas: bizServiceAreas,
+          // The map pin belongs to the old address once the business moves.
+          ...(seller.state && (bizState !== seller.state || (seller.area && bizArea.trim() !== seller.area)) && {
+            latitude: null, longitude: null, address: null,
+          }),
         })
         .eq('id', seller.id)
 
@@ -104,7 +117,10 @@ export default function DashboardPage() {
     setBizSlug(seller?.slug ?? '')
     setBizBio(seller?.bio ?? '')
     setBizCategory(seller?.category ?? '')
-    setBizCity(seller?.city ?? '')
+    setBizTrade(seller?.trade ?? null)
+    setBizState(seller?.state ?? '')
+    setBizArea(seller?.area ?? '')
+    setBizServiceAreas(seller?.service_areas ?? [])
     setBizError('')
     setEditingBiz(false)
   }
@@ -162,7 +178,10 @@ export default function DashboardPage() {
       setBizSlug(activeSeller.slug ?? '')
       setBizBio(activeSeller.bio ?? '')
       setBizCategory(activeSeller.category ?? '')
-      setBizCity(activeSeller.city ?? '')
+      setBizTrade(activeSeller.trade ?? null)
+      setBizState(activeSeller.state ?? '')
+      setBizArea(activeSeller.area ?? '')
+      setBizServiceAreas(activeSeller.service_areas ?? [])
       await loadProducts(activeSeller.id)
     } else {
       setProducts([])
@@ -203,7 +222,10 @@ export default function DashboardPage() {
     setBizSlug(next?.slug ?? '')
     setBizBio(next?.bio ?? '')
     setBizCategory(next?.category ?? '')
-    setBizCity(next?.city ?? '')
+    setBizTrade(next?.trade ?? null)
+    setBizState(next?.state ?? '')
+    setBizArea(next?.area ?? '')
+    setBizServiceAreas(next?.service_areas ?? [])
     loadProducts(id)
   }
 
@@ -465,29 +487,19 @@ export default function DashboardPage() {
                 )}
               </div>
               <div>
-                <label className="block text-xs font-semibold mb-1">Category</label>
-                <select
-                  className="w-full border border-merqt-border rounded px-3 py-2 text-sm outline-none focus:border-merqt-indigo"
-                  value={bizCategory}
-                  onChange={(e) => setBizCategory(e.target.value)}
-                >
-                  {CATEGORIES.map((c) => (
-                    <option key={c} value={c}>{c}</option>
-                  ))}
-                </select>
+                <label className="block text-xs font-semibold mb-1">What you do</label>
+                <TradeSelect
+                  label="What you do"
+                  emptyLabel="Select your trade"
+                  value={{ category: bizCategory, trade: bizTrade }}
+                  onChange={(next) => { setBizCategory(next.category); setBizTrade(next.trade) }}
+                />
               </div>
               <div>
-                <label className="block text-xs font-semibold mb-1">City</label>
-                <select
-                  className="w-full border border-merqt-border rounded px-3 py-2 text-sm outline-none focus:border-merqt-indigo"
-                  value={bizCity}
-                  onChange={(e) => setBizCity(e.target.value)}
-                >
-                  {CITIES.map((c) => (
-                    <option key={c} value={c}>{c}</option>
-                  ))}
-                </select>
+                <label className="block text-xs font-semibold mb-1">Where you&apos;re based</label>
+                <PlaceFields state={bizState} area={bizArea} onChange={(s, a) => { setBizState(s); setBizArea(a) }} />
               </div>
+              <ServiceAreas value={bizServiceAreas} onChange={setBizServiceAreas} />
               <div>
                 <label className="block text-xs font-semibold mb-1">Bio</label>
                 <textarea
@@ -508,12 +520,15 @@ export default function DashboardPage() {
                   size="sm"
                   disabled={
                     bizSaving ||
-                    !bizName.trim() ||
+                    !bizName.trim() || !bizCategory || !bizState ||
                     (bizName === seller.business_name &&
                       bizSlug === seller.slug &&
                       bizBio === (seller.bio ?? '') &&
                       bizCategory === seller.category &&
-                      bizCity === seller.city)
+                      bizTrade === (seller.trade ?? null) &&
+                      bizState === (seller.state ?? '') &&
+                      bizArea === (seller.area ?? '') &&
+                      bizServiceAreas.join('|') === (seller.service_areas ?? []).join('|'))
                   }
                   onClick={saveBusinessProfile}
                 >

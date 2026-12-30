@@ -3,6 +3,8 @@
 
 import { useEffect, useMemo, useState } from 'react'
 import Link from 'next/link'
+import { PLACES, STATES, placeLabel } from '@/lib/places'
+import { TRADES } from '@/lib/trades'
 import { useRouter } from 'next/navigation'
 import { useUser } from '@clerk/nextjs'
 import { CldUploadWidget } from 'next-cloudinary'
@@ -14,6 +16,8 @@ import { URGENCY_OPTIONS, urgencyClasses, urgencyLabel, respondToRequest } from 
 import { Button } from '@/components/ui/Button'
 import { Card } from '@/components/ui/Card'
 import { Avatar } from '@/components/ui/Avatar'
+
+const PLACE_LABELS = STATES.flatMap((state) => Object.keys(PLACES[state]).map((area) => placeLabel({ state, area })))
 
 export function RequestsBoardClient({ initialRequests, availableNow }: { initialRequests: any[]; availableNow: any[] }) {
   const { user } = useUser()
@@ -120,7 +124,7 @@ export function RequestsBoardClient({ initialRequests, availableNow }: { initial
                     <Avatar src={s.logo_url} name={s.business_name} size={28} shape="square" />
                     <div className="min-w-0">
                       <div className="text-[12px] font-semibold truncate max-w-[120px]">{s.business_name}</div>
-                      <div className="text-[10.5px] text-merqt-text-muted">{s.category}</div>
+                      <div className="text-[10.5px] text-merqt-text-muted">{s.trade ?? s.category}</div>
                     </div>
                   </Card>
                 </Link>
@@ -137,17 +141,23 @@ export function RequestsBoardClient({ initialRequests, availableNow }: { initial
             placeholder="What do you need help with?"
             className="w-full min-h-[56px] border border-merqt-border rounded px-3 py-2.5 text-sm outline-none focus:border-merqt-indigo resize-none mb-3"
           />
+          <datalist id="request-trades">{TRADES.map((t) => <option key={t} value={t} />)}</datalist>
+          <datalist id="request-places">{PLACE_LABELS.map((l) => <option key={l} value={l} />)}</datalist>
           <div className="flex gap-2.5 mb-3 flex-wrap">
             <input
               value={draftCategory}
               onChange={(e) => setDraftCategory(e.target.value)}
-              placeholder="Category (e.g. Catering)"
+              placeholder="Who do you need? (e.g. Plumber)"
+              aria-label="Who do you need?"
+              list="request-trades"
               className="flex-1 min-w-[160px] border border-merqt-border rounded px-3 py-2 text-sm outline-none focus:border-merqt-indigo"
             />
             <input
               value={draftLocation}
               onChange={(e) => setDraftLocation(e.target.value)}
-              placeholder="Location"
+              placeholder="Where? (e.g. Lekki, Lagos)"
+              aria-label="Where?"
+              list="request-places"
               className="flex-1 min-w-[160px] border border-merqt-border rounded px-3 py-2 text-sm outline-none focus:border-merqt-indigo"
             />
             <input

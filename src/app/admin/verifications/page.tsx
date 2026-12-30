@@ -12,7 +12,7 @@ export default async function AdminVerificationsPage() {
   const admin = createAdminClient()
   const { data: pending } = await admin
     .from('sellers')
-    .select('id, business_name, slug, category, city, created_at, document:seller_identity_documents(storage_path)')
+    .select('id, business_name, slug, category, trade, city, created_at, document:seller_identity_documents(storage_path)')
     .eq('identity_status', 'pending')
     .order('created_at', { ascending: true })
 

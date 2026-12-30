@@ -46,7 +46,7 @@ export function MarketplaceClient({ seller, products }: { seller: any; products:
         <h1 className="font-serif text-[26px] font-semibold text-merqt-text mt-2.5 mb-1">
           {seller.business_name}&rsquo;s marketplace
         </h1>
-        <p className="text-[13.5px] text-merqt-text-muted mb-5">{seller.category} · {seller.city}</p>
+        <p className="text-[13.5px] text-merqt-text-muted mb-5">{seller.trade ?? seller.category} · {seller.city}</p>
 
         <div className="flex items-center gap-1 mb-5 border-b border-merqt-border">
           <button

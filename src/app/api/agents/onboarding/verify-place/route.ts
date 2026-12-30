@@ -2,7 +2,7 @@ import { NextResponse } from 'next/server'
 import { auth } from '@clerk/nextjs/server'
 import { GoogleGenAI, Type } from '@google/genai'
 import { logAgentAction } from '@/lib/agents/logAgentAction'
-import { CATEGORIES } from '@/lib/constants'
+import { GROUPS } from '@/lib/trades'
 
 export async function POST(req: Request) {
   const { userId } = auth()
@@ -30,7 +30,7 @@ Google Maps returned this listing for the business they searched for:
 - Address: ${place.formattedAddress}
 - Google Place Types: ${(place.types ?? []).join(', ')}
 
-Merqt's fixed category list is: ${CATEGORIES.join(', ')}.
+Merqt's fixed category list is: ${GROUPS.join(', ')}.
 Decide whether the seller's chosen category is a plausible match for Google's place types.
 Also state which Merqt category (from the fixed list) best fits Google's place types.
 Keep "reasoning" to one short sentence a small business owner can understand. Never refuse; always give your best judgment even with sparse data.`
@@ -44,7 +44,7 @@ Keep "reasoning" to one short sentence a small business owner can understand. Ne
         type: Type.OBJECT,
         properties: {
           categoryMatch: { type: Type.BOOLEAN },
-          matchedCategory: { type: Type.STRING, enum: [...CATEGORIES] },
+          matchedCategory: { type: Type.STRING, enum: GROUPS },
           confidence: { type: Type.NUMBER },
           reasoning: { type: Type.STRING },
         },

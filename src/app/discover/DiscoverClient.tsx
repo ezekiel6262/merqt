@@ -1,31 +1,24 @@
 'use client'
 /* eslint-disable @typescript-eslint/no-explicit-any */
 
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import Link from 'next/link'
-import { CATEGORIES, CITIES } from '@/lib/constants'
 import { computeTrustBadges } from '@/lib/badges'
-import { haversineKm } from '@/lib/geo'
+import { SearchPlace, distanceText, locationLabel, matchPlace, nearestPlace, placeLabel, pointFor } from '@/lib/places'
+import { TradeChoice, matchesText } from '@/lib/trades'
 import { useGeolocation } from '@/lib/useGeolocation'
 import { Badge } from '@/components/ui/Badge'
 import { Button } from '@/components/ui/Button'
 import { Card } from '@/components/ui/Card'
 import { Avatar } from '@/components/ui/Avatar'
+import { TradeSelect } from '@/components/shared/TradeSelect'
+import { PlaceFields } from '@/components/shared/PlaceFields'
 
-const CHIP_CATEGORIES = ['All', ...CATEGORIES]
-const CATEGORY_SHORT_LABEL: Record<string, string> = {
-  'Fashion and Textiles': 'Fashion',
-  'Food and Catering': 'Catering',
-  'Electronics and Gadgets': 'Electronics',
-  'Home Services': 'Home Services',
-  'Beauty and Wellness': 'Beauty',
-  'Creative Services': 'Creative',
-  'Professional Services': 'Professional',
-  Other: 'Other',
-}
-type Sort = 'recommended' | 'rating' | 'orders' | 'distance'
+type Sort = 'recommended' | 'rating' | 'orders'
 type DirectoryFilter = 'all' | 'businesses' | 'people'
-type ConciergeResult = { category: string | null; city: string | null; keywords: string[]; explanation: string }
+export type InitialSearch = { q: string; category: string; trade: string | null; state: string; area: string; near: boolean }
+
+const PILL = 'px-3 py-1.5 rounded-pill border border-merqt-border bg-merqt-surface text-xs text-merqt-text whitespace-nowrap'
 
 const REPUTATION_TONE: Record<string, string> = {
   New: 'bg-merqt-bg border border-merqt-border text-merqt-text-muted',
@@ -39,98 +32,103 @@ export function DiscoverClient({
   sellers,
   people,
   peopleProjects,
+  initial,
 }: {
   sellers: any[]
   people: any[]
   peopleProjects: any[]
+  initial: InitialSearch
 }) {
   const [directoryFilter, setDirectoryFilter] = useState<DirectoryFilter>('all')
-  const [search, setSearch] = useState('')
-  const [category, setCategory] = useState('All')
-  const [location, setLocation] = useState('All locations')
+  const [search, setSearch] = useState(initial.q)
+  const [choice, setChoice] = useState<TradeChoice>({ category: initial.category, trade: initial.trade })
+  const [state, setState] = useState(initial.state)
+  const [area, setArea] = useState(initial.area)
+  const [nearMe, setNearMe] = useState(initial.near)
   const [sort, setSort] = useState<Sort>('recommended')
   const [verifiedOnly, setVerifiedOnly] = useState(false)
   const [availableNowOnly, setAvailableNowOnly] = useState(false)
+  const [radiusKm, setRadiusKm] = useState(15)
 
   const { myLocation, locationStatus, requestLocation } = useGeolocation()
-  const [radiusKm, setRadiusKm] = useState(20)
 
-  const [nlQuery, setNlQuery] = useState('')
-  const [nlSearching, setNlSearching] = useState(false)
-  const [nlResult, setNlResult] = useState<ConciergeResult | null>(null)
+  const [asking, setAsking] = useState(false)
+  const [explanation, setExplanation] = useState('')
+  const [keywords, setKeywords] = useState<string[]>([])
 
-  async function runConciergeSearch() {
-    if (nlQuery.trim().length < 3) return
-    setNlSearching(true)
+  useEffect(() => {
+    if (initial.near) requestLocation()
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
+
+  function clearAnswer() { setExplanation(''); setKeywords([]) }
+
+  function searchNearMe() {
+    clearAnswer()
+    setNearMe(true); setState(''); setArea('')
+    if (!myLocation) requestLocation()
+  }
+
+  // Turns a sentence into filters. If it can't, typing still filters the list.
+  async function ask() {
+    if (search.trim().length < 3) return
+    setAsking(true)
+    clearAnswer()
     try {
       const res = await fetch('/api/agents/concierge/search', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ query: nlQuery }),
+        body: JSON.stringify({ query: search }),
       })
       const data = await res.json()
-      if (!data.error) {
-        setNlResult(data)
-        if (data.category) setCategory(data.category)
-      }
+      if (!res.ok || (!data.trade && !data.category && !data.state)) return
+      if (data.trade || data.category) setChoice({ category: data.category ?? '', trade: data.trade ?? null })
+      if (data.state) { setNearMe(false); setState(data.state); setArea(data.area ?? '') }
+      // With only a place understood, the other words still have to count.
+      if (!data.trade && !data.category) setKeywords(data.keywords ?? [])
+      setExplanation(data.explanation ?? '')
+      setSearch('')
     } catch {
-      setNlResult(null)
+      // Offline or the AI is down - the typed words are still filtering.
     } finally {
-      setNlSearching(false)
+      setAsking(false)
     }
   }
 
-  const sellersWithDistance = useMemo(() => {
-    return sellers.map((s) => ({
-      ...s,
-      distanceKm:
-        myLocation && s.latitude != null && s.longitude != null
-          ? haversineKm(myLocation.lat, myLocation.lng, Number(s.latitude), Number(s.longitude))
-          : null,
-    }))
-  }, [sellers, myLocation])
+  const place: SearchPlace = useMemo(() => {
+    if (nearMe) return { where: myLocation && nearestPlace(myLocation), point: myLocation, radiusKm }
+    if (!state) return { where: null, point: null, radiusKm }
+    const where = { state, area: area.trim() || undefined }
+    return { where, point: where.area ? pointFor(where) : null, radiusKm }
+  }, [nearMe, myLocation, state, area, radiusKm])
 
-  const filteredSellers = useMemo(() => {
-    const list = sellersWithDistance.filter((s) => {
-      const matchesCategory = category === 'All' || s.category === category
-      const matchesLocation = location === 'All locations' || s.city === location
-      const matchesVerified = !verifiedOnly || s.verified
-      const matchesAvailableNow = !availableNowOnly || s.available_now
-      const matchesRadius = s.distanceKm === null || s.distanceKm <= radiusKm
-
-      if (nlResult) {
-        const matchesNlCity = !nlResult.city || s.city === nlResult.city
-        const matchesNlKeywords =
-          nlResult.keywords.length === 0 ||
-          nlResult.keywords.some((k: string) =>
-            s.business_name.toLowerCase().includes(k.toLowerCase()) ||
-            s.category.toLowerCase().includes(k.toLowerCase()) ||
-            (s.bio && s.bio.toLowerCase().includes(k.toLowerCase()))
-          )
-        return matchesCategory && matchesLocation && matchesVerified && matchesAvailableNow && matchesRadius && matchesNlCity && matchesNlKeywords
-      }
-
-      const q = search.toLowerCase().trim()
-      const matchesSearch =
-        q === '' ||
-        s.business_name.toLowerCase().includes(q) ||
-        s.category.toLowerCase().includes(q) ||
-        s.city.toLowerCase().includes(q) ||
-        (s.bio && s.bio.toLowerCase().includes(q))
-      return matchesCategory && matchesLocation && matchesVerified && matchesAvailableNow && matchesRadius && matchesSearch
-    })
-
-    return list.slice().sort((a, b) => {
-      if (sort === 'rating') return Number(b.rating) - Number(a.rating)
-      if (sort === 'orders') return b.order_count - a.order_count
-      if (sort === 'distance') {
-        if (a.distanceKm === null) return 1
-        if (b.distanceKm === null) return -1
-        return a.distanceKm - b.distanceKm
-      }
-      return 0
-    })
-  }, [sellersWithDistance, category, location, verifiedOnly, availableNowOnly, radiusKm, nlResult, search, sort])
+  const results = useMemo(() => {
+    const everyone = [
+      ...sellers.map((s) => ({ ...s, __type: 'business' as const })),
+      ...people.map((p) => ({ ...p, __type: 'person' as const })),
+    ]
+    return everyone
+      .filter((item) => {
+        if (directoryFilter === 'businesses' && item.__type !== 'business') return false
+        if (directoryFilter === 'people' && item.__type !== 'person') return false
+        // Only businesses can be verified or mark themselves available.
+        if (verifiedOnly && !item.verified) return false
+        if (availableNowOnly && !item.available_now) return false
+        if (choice.trade ? item.trade !== choice.trade && !matchesText(choice.trade, { ...item, category: null }) : choice.category && item.category !== choice.category) return false
+        if (keywords.length > 0 && !keywords.some((k) => matchesText(k, item))) return false
+        return matchesText(search, item)
+      })
+      .map((item) => ({ ...item, ...matchPlace(item, place) }))
+      .filter((item) => item.matches)
+      .sort((a, b) => {
+        if (sort === 'rating') return Number(b.rating ?? 0) - Number(a.rating ?? 0)
+        if (sort === 'orders') return (b.order_count ?? 0) - (a.order_count ?? 0)
+        if (place.point) return (a.distanceKm ?? 9999) - (b.distanceKm ?? 9999)
+        // Ratings and proven projects aren't comparable, so newest first is
+        // the one fair order across businesses and people.
+        return new Date(b.created_at).getTime() - new Date(a.created_at).getTime()
+      })
+  }, [sellers, people, directoryFilter, verifiedOnly, availableNowOnly, choice, keywords, search, place, sort])
 
   const peopleThumbnails = useMemo(() => {
     const map = new Map<string, string>()
@@ -140,30 +138,14 @@ export function DiscoverClient({
     return map
   }, [peopleProjects])
 
-  const filteredPeople = useMemo(() => {
-    const q = search.toLowerCase().trim()
-    if (q === '') return people
-    return people.filter((p) =>
-      p.name?.toLowerCase().includes(q) ||
-      p.headline?.toLowerCase().includes(q) ||
-      (p.skills ?? []).some((s: string) => s.toLowerCase().includes(q))
-    )
-  }, [people, search])
+  const placeName = nearMe ? (myLocation ? 'near you' : '') : state ? `in ${placeLabel({ state, area: area.trim() || undefined })}` : ''
+  const filtering = !!(search || choice.category || state || nearMe || verifiedOnly || availableNowOnly || keywords.length)
 
-  // "All" has no single field both shapes rank well on (star rating vs
-  // verified-project count aren't comparable) - newest-first is the neutral
-  // shared field. Rating/orders/distance sort stays scoped to businesses-only.
-  const directoryItems = useMemo(() => {
-    const businesses = filteredSellers.map((s) => ({ ...s, __type: 'business' as const }))
-    const professionals = filteredPeople.map((p) => ({ ...p, __type: 'person' as const }))
-    if (directoryFilter === 'businesses') return businesses
-    if (directoryFilter === 'people') return professionals
-    return [...businesses, ...professionals].sort(
-      (a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime()
-    )
-  }, [filteredSellers, filteredPeople, directoryFilter])
-
-  const showBusinessFilters = directoryFilter !== 'people'
+  function clearAll() {
+    clearAnswer()
+    setSearch(''); setChoice({ category: '', trade: null }); setState(''); setArea(''); setNearMe(false)
+    setVerifiedOnly(false); setAvailableNowOnly(false); setDirectoryFilter('all')
+  }
 
   return (
     <div className="min-h-screen bg-merqt-bg py-8 px-5">
@@ -174,153 +156,94 @@ export function DiscoverClient({
             Need something done? Post a request →
           </Link>
         </div>
-        <p className="text-sm text-merqt-text-muted mb-5">Find professionals and businesses by proof of work.</p>
+        <p className="text-sm text-merqt-text-muted mb-5">Find independent businesses and workers near you.</p>
+
+        <Card className="p-4 mb-4 space-y-3">
+          <div className="flex gap-2">
+            <input
+              aria-label="Search"
+              className="flex-1 min-w-0 border border-merqt-border rounded px-3 py-2 text-sm bg-merqt-surface outline-none focus:border-merqt-indigo"
+              value={search}
+              onChange={(e) => { setSearch(e.target.value); clearAnswer() }}
+              onKeyDown={(e) => { if (e.key === 'Enter') ask() }}
+              placeholder='Try "someone to fix my AC in Lekki"'
+            />
+            <Button onClick={ask} disabled={search.trim().length < 3 || asking}>{asking ? 'Searching...' : 'Search'}</Button>
+          </div>
+          {explanation && <p className="text-xs text-merqt-indigo-dark">{explanation}</p>}
+
+          <div className="grid gap-2 md:grid-cols-[1fr_1.4fr_auto]">
+            <TradeSelect
+              label="Trade"
+              emptyLabel="Any trade"
+              groupLabel={(g) => (g === 'Other' ? 'Anything else' : `All ${g.toLowerCase()}`)}
+              value={choice}
+              onChange={(next) => { setChoice(next); clearAnswer() }}
+            />
+            <PlaceFields
+              state={state}
+              area={area}
+              emptyLabel={nearMe ? 'Near me' : 'Anywhere in Nigeria'}
+              areaPlaceholder="Any area"
+              onChange={(s, a) => { setNearMe(false); setState(s); setArea(a); clearAnswer() }}
+            />
+            <Button variant={nearMe ? 'primary' : 'ghost'} aria-pressed={nearMe} disabled={locationStatus === 'requesting'} onClick={nearMe ? () => setNearMe(false) : searchNearMe}>
+              {locationStatus === 'requesting' ? 'Locating...' : 'Near me'}
+            </Button>
+          </div>
+          {nearMe && locationStatus === 'denied' && (
+            <p className="text-xs text-merqt-ochre-dark">We couldn&apos;t get your location. Choose your state and area instead.</p>
+          )}
+        </Card>
 
         <div className="flex gap-2 flex-wrap items-center mb-5">
           {(['all', 'businesses', 'people'] as DirectoryFilter[]).map((f) => (
             <button
               key={f}
               onClick={() => setDirectoryFilter(f)}
-              className={'text-xs px-3.5 py-1.5 rounded-pill border font-semibold whitespace-nowrap ' +
+              className={'text-xs px-3 py-1.5 rounded-pill border font-semibold whitespace-nowrap ' +
                 (directoryFilter === f
                   ? 'bg-merqt-indigo-soft text-merqt-indigo-dark border-merqt-indigo'
                   : 'bg-merqt-surface text-merqt-text-muted border-merqt-border')}
             >
-              {f === 'all' ? 'All' : f === 'businesses' ? 'Businesses' : 'Professionals'}
+              {f === 'all' ? 'Everyone' : f === 'businesses' ? 'Businesses' : 'Solo workers'}
             </button>
           ))}
+          <label className={`${PILL} flex items-center gap-1.5 cursor-pointer`}>
+            <input type="checkbox" checked={verifiedOnly} onChange={(e) => setVerifiedOnly(e.target.checked)} />
+            Verified only
+          </label>
+          <label className={`${PILL} flex items-center gap-1.5 cursor-pointer`}>
+            <input type="checkbox" checked={availableNowOnly} onChange={(e) => setAvailableNowOnly(e.target.checked)} />
+            Available now
+          </label>
+          {place.point && (
+            <label className={`${PILL} flex items-center gap-2.5`}>
+              Within {radiusKm} km
+              <input type="range" min={1} max={100} value={radiusKm} onChange={(e) => setRadiusKm(Number(e.target.value))} className="w-24 accent-merqt-indigo" />
+            </label>
+          )}
+          <select aria-label="Sort" value={sort} onChange={(e) => setSort(e.target.value as Sort)} className={`${PILL} font-semibold`}>
+            <option value="recommended">{place.point ? 'Nearest first' : 'Newest first'}</option>
+            <option value="rating">Highest rated</option>
+            <option value="orders">Most orders</option>
+          </select>
         </div>
-
-        {showBusinessFilters && (
-          <div className="mb-3">
-            <div className="flex gap-2">
-              <input
-                className="flex-1 border border-merqt-border rounded px-4 py-2.5 text-sm bg-merqt-surface focus:outline-none focus:border-merqt-indigo"
-                value={nlQuery}
-                onChange={(e) => setNlQuery(e.target.value)}
-                onKeyDown={(e) => { if (e.key === 'Enter') runConciergeSearch() }}
-                placeholder='Try "wedding photographer in Lagos" or "AC repair in Ikeja"'
-              />
-              <Button
-                variant="primary"
-                onClick={runConciergeSearch}
-                disabled={nlQuery.trim().length < 3 || nlSearching}
-              >
-                {nlSearching ? 'Searching...' : 'Search'}
-              </Button>
-            </div>
-            {nlResult?.explanation && (
-              <p className="text-xs text-merqt-indigo-dark mt-2">{nlResult.explanation}</p>
-            )}
-          </div>
-        )}
-
-        <div className="mb-4">
-          <input
-            className="w-full border border-merqt-border rounded px-4 py-2.5 text-sm bg-merqt-surface focus:outline-none focus:border-merqt-indigo"
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            placeholder={showBusinessFilters ? 'Search businesses, professionals, skills, or city' : 'Search by name, skill, or specialty'}
-          />
-        </div>
-
-        {showBusinessFilters && (
-          <>
-            <div className="flex gap-2 flex-wrap items-center mb-3">
-              {CHIP_CATEGORIES.map((c) => (
-                <button key={c} onClick={() => { setCategory(c); setNlResult(null); setNlQuery('') }}
-                  className={'text-xs px-3 py-1.5 rounded-pill border font-semibold whitespace-nowrap ' +
-                    (category === c
-                      ? 'bg-merqt-indigo-soft text-merqt-indigo-dark border-merqt-indigo'
-                      : 'bg-merqt-surface text-merqt-text-muted border-merqt-border')}>
-                  {c === 'All' ? 'All' : CATEGORY_SHORT_LABEL[c] ?? c}
-                </button>
-              ))}
-            </div>
-
-            <div className="flex gap-2 flex-wrap items-center mb-3 sm:justify-end">
-              <select
-                value={location}
-                onChange={(e) => setLocation(e.target.value)}
-                className="flex-1 sm:flex-none min-w-0 px-3 py-1.5 rounded-pill text-xs font-semibold border border-merqt-border bg-merqt-surface text-merqt-text"
-              >
-                <option>All locations</option>
-                {CITIES.map((c) => <option key={c}>{c}</option>)}
-              </select>
-
-              <select
-                value={sort}
-                onChange={(e) => {
-                  const next = e.target.value as Sort
-                  setSort(next)
-                  if (next === 'distance' && locationStatus === 'idle') requestLocation()
-                }}
-                className="flex-1 sm:flex-none min-w-0 px-3 py-1.5 rounded-pill text-xs font-semibold border border-merqt-border bg-merqt-surface text-merqt-text"
-              >
-                <option value="recommended">Sort: Recommended</option>
-                <option value="rating">Sort: Rating, high to low</option>
-                <option value="orders">Sort: Most orders</option>
-                <option value="distance">Sort: Distance, nearest</option>
-              </select>
-            </div>
-
-            <div className="flex gap-3 flex-wrap items-center mb-6">
-              {locationStatus === 'granted' ? (
-                <label className="flex items-center gap-2.5 px-3 py-1.5 rounded-pill border border-merqt-border bg-merqt-surface text-xs text-merqt-text whitespace-nowrap">
-                  Within {radiusKm} km
-                  <input
-                    type="range"
-                    min={1}
-                    max={100}
-                    value={radiusKm}
-                    onChange={(e) => setRadiusKm(Number(e.target.value))}
-                    className="w-32 accent-merqt-indigo"
-                  />
-                </label>
-              ) : (
-                <button
-                  type="button"
-                  onClick={requestLocation}
-                  disabled={locationStatus === 'requesting'}
-                  className="text-xs font-semibold px-3 py-1.5 rounded-pill border border-merqt-border bg-merqt-surface text-merqt-text-muted whitespace-nowrap"
-                >
-                  {locationStatus === 'requesting'
-                    ? 'Getting your location...'
-                    : locationStatus === 'denied'
-                    ? "Location unavailable - can't filter by distance"
-                    : 'Enable location to filter by distance'}
-                </button>
-              )}
-
-              <label className="flex items-center gap-1.5 px-3 py-1.5 rounded-pill border border-merqt-border bg-merqt-surface text-xs text-merqt-text cursor-pointer whitespace-nowrap">
-                <input type="checkbox" checked={verifiedOnly} onChange={(e) => setVerifiedOnly(e.target.checked)} />
-                Verified only
-              </label>
-
-              <label className="flex items-center gap-1.5 px-3 py-1.5 rounded-pill border border-merqt-border bg-merqt-surface text-xs text-merqt-text cursor-pointer whitespace-nowrap">
-                <input type="checkbox" checked={availableNowOnly} onChange={(e) => setAvailableNowOnly(e.target.checked)} />
-                Available now
-              </label>
-            </div>
-          </>
-        )}
 
         <p className="text-sm text-merqt-text-muted mb-3">
-          {directoryItems.length} {directoryItems.length === 1 ? 'result' : 'results'}
-          {showBusinessFilters && category !== 'All' ? ' in ' + category : ''}
+          {results.length} {results.length === 1 ? 'result' : 'results'}
+          {choice.trade || choice.category ? ` for ${choice.trade ?? choice.category}` : ''}{placeName && ` ${placeName}`}
+          {filtering && <button onClick={clearAll} className="ml-2 font-semibold text-merqt-indigo">Clear</button>}
         </p>
 
-        {directoryItems.length === 0 ? (
+        {results.length === 0 ? (
           <Card className="p-10 text-center">
-            <p className="text-sm text-merqt-text-muted">
-              {directoryFilter === 'people'
-                ? 'No one matches yet - people show up here once they add a headline on their profile.'
-                : 'Nothing matches your search yet.'}
-            </p>
+            <p className="text-sm text-merqt-text-muted mb-3">No one here matches yet. Post what you need and let people come to you.</p>
+            <Link href="/requests" className="text-sm font-semibold text-merqt-indigo">Post a request →</Link>
           </Card>
         ) : (
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-            {directoryItems.map((item) => {
+            {results.map((item) => {
               if (item.__type === 'business') {
                 const s = item
                 const badges = computeTrustBadges(s)
@@ -342,7 +265,8 @@ export function DiscoverClient({
                       </div>
 
                       <p className="font-semibold text-[15px] mb-0.5">{s.business_name}</p>
-                      <p className="text-xs text-merqt-text-muted mb-2">{s.category} · {s.city}</p>
+                      <p className="text-xs text-merqt-text-muted mb-2">{s.trade ?? s.category} · {s.city}</p>
+                      {place.point && <p className="text-xs font-semibold text-merqt-indigo-dark mb-2">{distanceText(s)}</p>}
 
                       {badges.length > 0 && (
                         <div className="flex gap-1.5 flex-wrap mb-2.5">
@@ -354,7 +278,6 @@ export function DiscoverClient({
                         <span>{Number(s.rating).toFixed(1)} ★</span>
                         <span>{s.order_count} orders</span>
                         <span>{Math.round(s.completion_rate)}%</span>
-                        {s.distanceKm !== null && <span>{s.distanceKm.toFixed(1)} km</span>}
                       </div>
                     </Card>
                   </Link>
@@ -364,24 +287,27 @@ export function DiscoverClient({
               const p = item
               const thumb = peopleThumbnails.get(p.id)
               return (
-                <Link key={`person-${p.id}`} href={p.slug ? `/u/${p.slug}` : '#'}>
+                <Link key={`person-${p.id}`} href={`/u/${p.slug}`}>
                   <Card className="h-full hover:border-merqt-indigo transition-colors cursor-pointer overflow-hidden">
                     {thumb ? (
                       // eslint-disable-next-line @next/next/no-img-element
                       <img src={thumb} alt="" className="w-full h-32 object-cover" />
-                    ) : (
-                      <div className="w-full h-32 bg-merqt-indigo-soft" />
-                    )}
+                    ) : null}
                     <div className="p-4">
+                      {!thumb && <div className="mb-3"><Avatar src={p.avatar_url} name={p.name || 'Merqt member'} size={44} /></div>}
                       <div className="flex items-center gap-2 mb-1 flex-wrap">
                         <p className="font-semibold text-[15px]">{p.name || 'Merqt member'}</p>
                         <span className="text-[10px] font-bold px-2 py-0.5 rounded-pill bg-merqt-bg border border-merqt-border text-merqt-text-muted whitespace-nowrap">
-                          Professional
+                          Solo worker
                         </span>
                         <span className={`text-[10px] font-bold px-2 py-0.5 rounded-pill whitespace-nowrap ${REPUTATION_TONE[p.reputation_tier] ?? REPUTATION_TONE.New}`}>
                           {p.reputation_tier ?? 'New'}
                         </span>
                       </div>
+                      {(p.trade || p.category || p.state) && (
+                        <p className="text-xs text-merqt-text-muted mb-1">{[p.trade ?? p.category, locationLabel(p)].filter(Boolean).join(' · ')}</p>
+                      )}
+                      {place.point && <p className="text-xs font-semibold text-merqt-indigo-dark mb-1">{distanceText(p)}</p>}
                       <p className="text-xs text-merqt-text-muted mb-2">{p.headline}</p>
                       {p.skills?.length > 0 && (
                         <div className="flex gap-1.5 flex-wrap">

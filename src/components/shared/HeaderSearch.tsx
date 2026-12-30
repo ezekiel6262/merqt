@@ -28,7 +28,7 @@ export function HeaderSearch({ className = '' }: { className?: string }) {
     if (q.length < 2) { setSellers([]); setUsers([]); return }
     const timeout = setTimeout(async () => {
       const [{ data: sellerRows }, { data: userRows }] = await Promise.all([
-        supabase.from('sellers').select('id, business_name, slug, category, city, logo_url').eq('is_personal_shim', false).is('deactivated_at', null).ilike('business_name', `%${q}%`).limit(5),
+        supabase.from('sellers').select('id, business_name, slug, category, trade, city, logo_url').eq('is_personal_shim', false).is('deactivated_at', null).ilike('business_name', `%${q}%`).limit(5),
         supabase.from('users').select('id, name, slug, avatar_url').ilike('name', `%${q}%`).not('slug', 'is', null).limit(5),
       ])
       setSellers(sellerRows ?? [])
@@ -79,7 +79,7 @@ export function HeaderSearch({ className = '' }: { className?: string }) {
                   <Avatar src={s.logo_url} name={s.business_name} size={30} shape="square" />
                   <div className="min-w-0 flex-1">
                     <p className="text-[13px] font-semibold truncate">{s.business_name}</p>
-                    <p className="text-[11px] text-merqt-text-muted truncate">{s.category} · {s.city}</p>
+                    <p className="text-[11px] text-merqt-text-muted truncate">{s.trade ?? s.category} · {s.city}</p>
                   </div>
                 </button>
               ))}

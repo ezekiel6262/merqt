@@ -7,6 +7,7 @@ import { useRouter } from 'next/navigation'
 import { useUser } from '@clerk/nextjs'
 import { useSupabaseClient } from '@/lib/supabase/client'
 import { ensureUserRow } from '@/lib/ensureUser'
+import { NATIONWIDE } from '@/lib/places'
 import { computeTrustBadges, ExtendedBadgeSignals } from '@/lib/badges'
 import { Badge } from '@/components/ui/Badge'
 import { Button } from '@/components/ui/Button'
@@ -120,7 +121,7 @@ export function ProfileClient({
                     <p className="text-xs text-merqt-text-muted mb-1">Formerly known as {seller.previous_business_name}</p>
                   )}
                   <div className="text-sm text-merqt-text-muted">
-                    {seller.category} · {seller.city}
+                    {seller.trade ?? seller.category} · {seller.city}
                     {waLink && (
                       <>
                         {' · '}
@@ -160,6 +161,12 @@ export function ProfileClient({
               <div className="flex gap-1.5 flex-wrap mb-4">
                 {badges.map((b) => <Badge key={b.key} label={b.label} tone={b.tone} />)}
               </div>
+            )}
+
+            {seller.service_areas?.length > 0 && (
+              <p className="text-sm text-merqt-text-muted mb-4">
+                <span className="font-semibold text-merqt-text">Serves:</span> {seller.service_areas.map((a: string) => (a === NATIONWIDE ? 'All of Nigeria' : a)).join(' · ')}
+              </p>
             )}
 
             {seller.bio && <p className="text-[14.5px] leading-relaxed text-merqt-text mb-5">{seller.bio}</p>}

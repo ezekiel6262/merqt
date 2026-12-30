@@ -3,7 +3,8 @@ import { auth } from '@clerk/nextjs/server'
 import { GoogleGenAI, Type } from '@google/genai'
 import { logAgentAction } from '@/lib/agents/logAgentAction'
 import { checkRateLimit } from '@/lib/agents/rateLimit'
-import { CATEGORIES, CITIES } from '@/lib/constants'
+import { GROUPS, TRADES, groupOf } from '@/lib/trades'
+import { STATES } from '@/lib/places'
 
 export async function POST(req: Request) {
   const { userId } = auth()
@@ -21,7 +22,9 @@ export async function POST(req: Request) {
 
   let parsed = {
     category: null as string | null,
-    city: null as string | null,
+    trade: null as string | null,
+    state: null as string | null,
+    area: null as string | null,
     keywords: [] as string[],
     explanation: 'Showing results matching your keywords.',
   }
@@ -31,14 +34,17 @@ export async function POST(req: Request) {
     const prompt = `You are a search-intent parser for Merqt, a trade marketplace in Nigeria where buyers browse a directory of sellers/service providers.
 A buyer typed this free-text search: "${query}"
 
-Merqt's fixed seller categories are: ${CATEGORIES.join(', ')}.
-Merqt's supported cities are: ${CITIES.join(', ')}.
+Merqt's fixed trades are: ${TRADES.join(', ')}.
+Merqt's broader categories are: ${GROUPS.join(', ')}.
+Nigeria's states are: ${STATES.join(', ')}.
 
 Extract structured search intent from the buyer's text:
+- trade: the single best-matching trade from the fixed list, or "null" if none clearly fits. Never invent one.
 - category: the single best-matching Merqt category from the fixed list, or "null" if nothing in the text maps to one of them. Never invent a category outside this list.
-- city: the single best-matching Merqt city from the fixed list, or "null" if no city is mentioned or it isn't one of these cities.
-- keywords: 2-5 short lowercase words or phrases from the buyer's intent (e.g. the service type, occasion, or descriptive terms) useful for matching against a seller's bio and business name. Do not include the city or category name itself as a keyword if already captured above.
-- explanation: one short, friendly sentence (under 20 words) telling the buyer what you searched for, e.g. "Showing wedding photographers in Lagos." Written for the buyer, not a debug log. If category and city are both "null", write a sentence acknowledging you're showing keyword matches instead.
+- state: the state from the fixed list that the buyer means, including when they only name a town or area inside it ("Lekki" is in Lagos, "Wuse" is in Abuja (FCT)), or "null" if no place is mentioned.
+- area: the town or area they named, e.g. "Lekki", or "null" if they only named a state or no place.
+- keywords: 2-5 short lowercase words or phrases from the buyer's intent (e.g. the service type, occasion, or descriptive terms) useful for matching against a seller's bio and business name. Do not include the place, trade or category name itself as a keyword if already captured above.
+- explanation: one short, friendly sentence (under 20 words) telling the buyer what you searched for, e.g. "Showing photographers in Lekki, Lagos." Written for the buyer, not a debug log. If trade, category and state are all "null", write a sentence acknowledging you're showing keyword matches instead.
 
 Only extract what the fixed lists and buyer's own words support. Never fabricate a price, date, or rating filter - Merqt's current search cannot check those.`
 
@@ -50,20 +56,26 @@ Only extract what the fixed lists and buyer's own words support. Never fabricate
         responseSchema: {
           type: Type.OBJECT,
           properties: {
-            category: { type: Type.STRING, enum: [...CATEGORIES, 'null'] },
-            city: { type: Type.STRING, enum: [...CITIES, 'null'] },
+            trade: { type: Type.STRING, enum: [...TRADES, 'null'] },
+            category: { type: Type.STRING, enum: [...GROUPS, 'null'] },
+            state: { type: Type.STRING, enum: [...STATES, 'null'] },
+            area: { type: Type.STRING },
             keywords: { type: Type.ARRAY, items: { type: Type.STRING } },
             explanation: { type: Type.STRING },
           },
-          required: ['category', 'city', 'keywords', 'explanation'],
+          required: ['trade', 'category', 'state', 'area', 'keywords', 'explanation'],
         },
       },
     })
 
     const raw = JSON.parse(result.text ?? '{}')
+    const trade = TRADES.includes(raw.trade) ? raw.trade : null
+    const state = STATES.includes(raw.state) ? raw.state : null
     parsed = {
-      category: CATEGORIES.includes(raw.category) ? raw.category : null,
-      city: CITIES.includes(raw.city) ? raw.city : null,
+      trade,
+      category: trade ? groupOf(trade) : GROUPS.includes(raw.category) ? raw.category : null,
+      state,
+      area: state && typeof raw.area === 'string' && raw.area && raw.area !== 'null' ? raw.area.slice(0, 60) : null,
       keywords: Array.isArray(raw.keywords) ? raw.keywords.slice(0, 5) : [query],
       explanation: typeof raw.explanation === 'string' ? raw.explanation : parsed.explanation,
     }
