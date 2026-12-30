@@ -211,7 +211,7 @@ export function ProfileClient({
                 </div>
                 <div className="flex gap-2 items-center mb-1.5">
                   <span className="font-mono text-[13px] text-merqt-ochre-dark">{'★'.repeat(r.rating)}{'☆'.repeat(5 - r.rating)}</span>
-                  <span className="text-[11px] text-merqt-success-dark bg-merqt-success-soft px-2 py-0.5 rounded">Verified purchase</span>
+                  <span className="text-[11px] text-merqt-success-dark bg-merqt-success-soft px-2 py-0.5 rounded">{r.project_id ? 'Verified project' : 'Verified purchase'}</span>
                 </div>
                 {r.body && <p className="text-[13.5px] leading-relaxed text-merqt-text">{r.body}</p>}
                 {r.photo_urls && r.photo_urls.length > 0 && (

@@ -1,3 +1,5 @@
+import { notFound } from 'next/navigation'
+import { currentUserIsAdmin } from '@/lib/admin'
 import Link from 'next/link'
 import { createAdminClient } from '@/lib/supabase/admin'
 import { Card } from '@/components/ui/Card'
@@ -12,15 +14,18 @@ async function count(admin: ReturnType<typeof createAdminClient>, table: string,
 }
 
 export default async function AdminOverviewPage() {
+  if (!(await currentUserIsAdmin())) notFound()
+
   const admin = createAdminClient()
 
-  const [pendingVerifications, flaggedReviews, flaggedListings, openDisputes, pendingPayouts, totalSellers, totalOrders] = await Promise.all([
+  const [pendingVerifications, flaggedReviews, flaggedListings, flaggedProjects, openDisputes, pendingPayouts, totalSellers, totalOrders] = await Promise.all([
     count(admin, 'sellers', { identity_status: 'pending' }),
     count(admin, 'reviews', { flagged_suspicious: true, hidden: false }),
     count(admin, 'products', { moderation_status: 'flagged' }),
+    count(admin, 'projects', { moderation_status: 'flagged' }),
     count(admin, 'orders', { dispute_status: 'reported' }),
     count(admin, 'orders', { payment_status: 'released', payout_status: 'pending' }),
-    count(admin, 'sellers', {}),
+    count(admin, 'sellers', { is_personal_shim: false }),
     count(admin, 'orders', {}),
   ])
 
@@ -28,6 +33,7 @@ export default async function AdminOverviewPage() {
     { label: 'Pending verifications', value: pendingVerifications, href: '/admin/verifications' },
     { label: 'Flagged reviews', value: flaggedReviews, href: '/admin/reviews' },
     { label: 'Flagged listings', value: flaggedListings, href: '/admin/listings' },
+    { label: 'Flagged projects', value: flaggedProjects, href: '/admin/projects' },
     { label: 'Open disputes', value: openDisputes, href: '/admin/disputes' },
     { label: 'Pending payouts', value: pendingPayouts, href: '/admin/payouts' },
   ]

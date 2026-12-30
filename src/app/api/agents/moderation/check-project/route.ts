@@ -2,8 +2,11 @@ import { NextResponse } from 'next/server'
 import { auth } from '@clerk/nextjs/server'
 import { GoogleGenAI, Type } from '@google/genai'
 import { logAgentAction } from '@/lib/agents/logAgentAction'
+import { createAdminClient } from '@/lib/supabase/admin'
 
 async function imageUrlToPart(url: string) {
+  // Photo links are stored by the member, so only fetch from where Merqt uploads.
+  if (!url.startsWith('https://res.cloudinary.com/')) return null
   try {
     const res = await fetch(url)
     if (!res.ok) return null
@@ -20,8 +23,21 @@ export async function POST(req: Request) {
   const { userId } = auth()
   if (!userId) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
 
-  const { title, description, photos } = await req.json()
-  if (!title) return NextResponse.json({ error: 'title is required' }, { status: 400 })
+  const { projectId } = await req.json()
+  if (!projectId) return NextResponse.json({ error: 'projectId is required' }, { status: 400 })
+
+  const admin = createAdminClient()
+  const { data: userRow } = await admin.from('users').select('id').eq('clerk_id', userId).single()
+  if (!userRow) return NextResponse.json({ error: 'Not found' }, { status: 404 })
+
+  // A reason means this version was already checked: asking again could be
+  // used to keep trying until the AI lets something through.
+  const { data: project } = await admin
+    .from('projects').select('id, title, description, photos')
+    .eq('id', projectId).eq('user_id', userRow.id)
+    .eq('moderation_status', 'flagged').is('moderation_reason', null).maybeSingle()
+  if (!project) return NextResponse.json({ error: 'Not found' }, { status: 404 })
+  const { title, description, photos } = project
 
   let parsed: { verdict: 'approved' | 'flagged'; reason: string; flaggedCategory: string | null; confidence: number | null } = {
     verdict: 'flagged',
@@ -83,12 +99,21 @@ Respond with:
     console.error('Project moderation check failed, defaulting to flagged:', err)
   }
 
+  const { error: saveError } = await admin.from('projects').update({
+    moderation_status: parsed.verdict,
+    moderation_reason: parsed.verdict === 'approved' ? null : parsed.reason || 'Flagged for a closer look.',
+  }).eq('id', project.id)
+  if (saveError) {
+    console.error('Could not save project moderation result:', saveError)
+    return NextResponse.json({ error: 'Could not save the check' }, { status: 500 })
+  }
+
   await logAgentAction({
     agentName: 'moderation_agent',
     entityType: 'clerk_user',
     entityId: userId,
     actionType: 'project_check',
-    input: { title, description, photoCount: (photos ?? []).length },
+    input: { projectId: project.id, title, description, photoCount: (photos ?? []).length },
     output: parsed,
     confidence: parsed.confidence,
   })

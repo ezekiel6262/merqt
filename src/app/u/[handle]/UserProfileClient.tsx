@@ -77,6 +77,7 @@ export function UserProfileClient({
 
   const [confirmingProjectId, setConfirmingProjectId] = useState<string | null>(null)
   const [confirmRating, setConfirmRating] = useState(5)
+  const [confirmError, setConfirmError] = useState('')
   const [confirmBusyId, setConfirmBusyId] = useState<string | null>(null)
 
   // profileUser.order_count is a denormalized column (kept in sync by a DB
@@ -89,7 +90,7 @@ export function UserProfileClient({
     async function loadStats() {
       const { data: reviews } = await supabase
         .from('reviews')
-        .select('*, seller:sellers(business_name, slug)')
+        .select('*, seller:sellers(business_name, slug, is_personal_shim)')
         .eq('buyer_id', profileUser.id)
         .order('created_at', { ascending: false })
         .limit(5)
@@ -260,20 +261,8 @@ export function UserProfileClient({
       const viewerId = await ensureUserRow(supabase, user)
       const sellerId = await resolveOrCreateOwnSellerId(supabase, viewerId, user.fullName ?? user.username ?? 'Merqt member')
 
-      let moderationStatus = 'flagged'
-      try {
-        const modRes = await fetch('/api/agents/moderation/check-project', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ title: projectTitle, description: projectDescription, photos: projectPhotos }),
-        })
-        const modData = await modRes.json()
-        if (modData.verdict) moderationStatus = modData.verdict
-      } catch {
-        // moderationStatus stays 'flagged' - fail closed
-      }
-
-      const { error: insertError } = await supabase.from('projects').insert({
+      // The database sets verification and moderation status itself.
+      const { data: created, error: insertError } = await supabase.from('projects').insert({
         user_id: viewerId,
         seller_id: sellerId,
         order_id: selectedOrderId || null,
@@ -283,56 +272,44 @@ export function UserProfileClient({
         cost_range: projectCostRange.trim() || null,
         duration: projectDuration.trim() || null,
         client_user_id: selectedOrderId ? null : selectedClient?.id ?? null,
-        verification_status: selectedOrderId ? 'order_verified' : selectedClient ? 'pending_confirmation' : 'unverified',
-        moderation_status: moderationStatus,
-      })
+      }).select('id').single()
       if (insertError) throw insertError
+
+      try {
+        await fetch('/api/agents/moderation/check-project', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ projectId: created.id }),
+        })
+      } catch {
+        // Saved but unchecked - it stays hidden until an admin reviews it.
+      }
 
       setProjectTitle(''); setProjectDescription(''); setProjectPhotos([]); setProjectCostRange(''); setProjectDuration('')
       setSelectedClient(null); setClientSearch(''); setClientResults([]); setSelectedOrderId('')
       setShowAddProject(false)
       loadProjects()
     } catch (err) {
-      setProjectError(err instanceof Error ? err.message : 'Something went wrong')
+      setProjectError((err as { message?: string })?.message ?? 'Something went wrong')
     } finally {
       setSavingProject(false)
     }
   }
 
-  async function confirmProject(project: any) {
-    if (!ownUserId) return
+  async function respondToProject(project: any, confirm: boolean) {
     setConfirmBusyId(project.id)
+    setConfirmError('')
     try {
-      // Review first: if this ever gets blocked (e.g. self-dealing), the
-      // project's verification_status never flips, so nothing is left
-      // half-confirmed with no review behind it.
-      const { error: reviewError } = await supabase.from('reviews').insert({
-        project_id: project.id,
-        buyer_id: ownUserId,
-        seller_id: project.seller_id,
-        rating: confirmRating,
+      const { error } = await supabase.rpc('respond_to_project', {
+        p_project_id: project.id,
+        p_confirm: confirm,
+        p_rating: confirm ? confirmRating : null,
       })
-      if (reviewError) throw reviewError
-
-      await supabase
-        .from('projects')
-        .update({ verification_status: 'client_confirmed', confirmed_at: new Date().toISOString() })
-        .eq('id', project.id)
-
+      if (error) throw error
       setConfirmingProjectId(null)
-      loadProjects()
-    } catch (err) {
-      console.error('Could not confirm project:', err)
-    } finally {
-      setConfirmBusyId(null)
-    }
-  }
-
-  async function declineProject(project: any) {
-    setConfirmBusyId(project.id)
-    try {
-      await supabase.from('projects').update({ verification_status: 'unverified' }).eq('id', project.id)
-      loadProjects()
+      await loadProjects()
+    } catch (err: any) {
+      setConfirmError(err.message ?? 'Something went wrong')
     } finally {
       setConfirmBusyId(null)
     }
@@ -466,7 +443,7 @@ export function UserProfileClient({
                         {[1, 2, 3, 4, 5].map((star) => (
                           <span key={star} className={star <= r.rating ? 'text-merqt-ochre-dark' : 'text-merqt-border'}>★</span>
                         ))}
-                        {r.seller?.slug && (
+                        {r.seller?.slug && !r.seller.is_personal_shim && (
                           <Link href={`/@${r.seller.slug}`} className="text-xs font-semibold text-merqt-indigo ml-1">
                             {r.seller.business_name}
                           </Link>
@@ -562,7 +539,7 @@ export function UserProfileClient({
                   {!selectedOrderId && (
                   <div>
                     <label className="block text-xs font-semibold mb-1">
-                      Tag the client <span className="font-normal text-merqt-text-muted">(optional - they'll be asked to confirm this happened)</span>
+                      Tag the client <span className="font-normal text-merqt-text-muted">(optional - they&apos;ll be asked to confirm this happened)</span>
                     </label>
                     {selectedClient ? (
                       <div className="flex items-center justify-between border border-merqt-border rounded px-3 py-2 text-sm">
@@ -626,6 +603,11 @@ export function UserProfileClient({
                           <span className={`inline-block mt-1 text-[10px] font-semibold px-1.5 py-0.5 rounded ${verificationTone(p.verification_status)}`}>
                             {verificationLabel(p.verification_status)}
                           </span>
+                          {isOwnProfile && p.moderation_status !== 'approved' && (
+                            <p className="mt-1 text-[10.5px] text-merqt-ochre-dark">
+                              {p.moderation_status === 'rejected' ? `Not approved: ${p.moderation_reason}` : 'Under review - only you can see this.'}
+                            </p>
+                          )}
                           {showsConfirmBanner && (
                             confirmingProjectId === p.id ? (
                               <div className="mt-2 space-y-1.5">
@@ -638,7 +620,7 @@ export function UserProfileClient({
                                 <button
                                   type="button"
                                   disabled={confirmBusyId === p.id}
-                                  onClick={() => confirmProject(p)}
+                                  onClick={() => respondToProject(p, true)}
                                   className="w-full text-[11px] font-semibold px-2 py-1 rounded bg-merqt-indigo text-merqt-surface"
                                 >
                                   {confirmBusyId === p.id ? '...' : 'Confirm it happened'}
@@ -646,11 +628,12 @@ export function UserProfileClient({
                                 <button
                                   type="button"
                                   disabled={confirmBusyId === p.id}
-                                  onClick={() => declineProject(p)}
+                                  onClick={() => respondToProject(p, false)}
                                   className="w-full text-[11px] font-semibold px-2 py-1 rounded border border-merqt-border text-merqt-text-muted"
                                 >
                                   Not me / decline
                                 </button>
+                                {confirmError && <p className="text-[11px] text-merqt-ochre-dark">{confirmError}</p>}
                               </div>
                             ) : (
                               <button

@@ -32,10 +32,11 @@ export function Navbar() {
     setOwnUserId(userRow.id)
 
     const { data: sellerRows } = await supabase
-      .from('sellers').select('id').eq('user_id', userRow.id)
+      .from('sellers').select('id, is_personal_shim').eq('user_id', userRow.id)
     const sellerIds = (sellerRows ?? []).map((s) => s.id)
-    setIsSeller(sellerIds.length > 0)
-    setCanAddBusiness(sellerIds.length < (userRow.max_businesses ?? 1))
+    const businessCount = (sellerRows ?? []).filter((s) => !s.is_personal_shim).length
+    setIsSeller(businessCount > 0)
+    setCanAddBusiness(businessCount < (userRow.max_businesses ?? 1))
 
     const orFilter = sellerIds.length > 0
       ? `buyer_id.eq.${userRow.id},seller_id.in.(${sellerIds.join(',')})`

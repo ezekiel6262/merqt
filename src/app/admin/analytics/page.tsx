@@ -1,3 +1,5 @@
+import { notFound } from 'next/navigation'
+import { currentUserIsAdmin } from '@/lib/admin'
 import { createAdminClient } from '@/lib/supabase/admin'
 import { Card } from '@/components/ui/Card'
 
@@ -88,6 +90,8 @@ function GrowthRow({ label, buckets, color }: { label: string; buckets: { date: 
 }
 
 export default async function AdminAnalyticsPage() {
+  if (!(await currentUserIsAdmin())) notFound()
+
   const admin = createAdminClient()
 
   const [{ data: recentActions }, { data: allActions30d }, { data: userRows }, { data: sellerRows }, { data: orderRows }] = await Promise.all([

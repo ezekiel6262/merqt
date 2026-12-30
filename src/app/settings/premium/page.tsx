@@ -46,7 +46,7 @@ function PremiumSettingsInner() {
     } else {
       setError('Could not load your Premium status. Refresh to try again.')
     }
-    const { count } = await supabase.from('sellers').select('id', { count: 'exact', head: true }).eq('user_id', userId)
+    const { count } = await supabase.from('sellers').select('id', { count: 'exact', head: true }).eq('user_id', userId).eq('is_personal_shim', false)
     setBusinessCount(count ?? 0)
     setLoading(false)
   }

@@ -1,9 +1,13 @@
+import { notFound } from 'next/navigation'
+import { currentUserIsAdmin } from '@/lib/admin'
 import { createAdminClient } from '@/lib/supabase/admin'
 import { ListingsQueueClient } from './ListingsQueueClient'
 
 export const dynamic = 'force-dynamic'
 
 export default async function AdminListingsPage() {
+  if (!(await currentUserIsAdmin())) notFound()
+
   const admin = createAdminClient()
   const { data: flagged } = await admin
     .from('products')

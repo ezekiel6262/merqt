@@ -8,7 +8,7 @@ export default async function AdminLayout({ children }: { children: React.ReactN
   return (
     <div>
       <div className="bg-merqt-surface border-b border-merqt-border">
-        <div className="max-w-2xl mx-auto px-5 h-11 flex items-center gap-4">
+        <div className="max-w-2xl mx-auto px-5 h-11 flex items-center gap-4 overflow-x-auto">
           <Link href="/admin" className="text-[13px] font-semibold text-merqt-text-muted hover:text-merqt-text">
             Overview
           </Link>
@@ -20,6 +20,9 @@ export default async function AdminLayout({ children }: { children: React.ReactN
           </Link>
           <Link href="/admin/listings" className="text-[13px] font-semibold text-merqt-text-muted hover:text-merqt-text">
             Listings
+          </Link>
+          <Link href="/admin/projects" className="text-[13px] font-semibold text-merqt-text-muted hover:text-merqt-text">
+            Projects
           </Link>
           <Link href="/admin/disputes" className="text-[13px] font-semibold text-merqt-text-muted hover:text-merqt-text">
             Disputes

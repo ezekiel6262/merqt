@@ -67,7 +67,7 @@ export default function NetworkPage() {
     if (!userRow) { setLoading(false); return }
     setOwnUserId(userRow.id)
 
-    const { data: sellerRows } = await supabase.from('sellers').select('id, business_name').eq('user_id', userRow.id).order('created_at', { ascending: true })
+    const { data: sellerRows } = await supabase.from('sellers').select('id, business_name').eq('user_id', userRow.id).eq('is_personal_shim', false).order('created_at', { ascending: true })
     const mySellers = sellerRows ?? []
     setOwnSellers(mySellers)
     setOwnSellerIds(new Set(mySellers.map((s: any) => s.id)))
@@ -107,6 +107,8 @@ export default function NetworkPage() {
     const { data: recRows } = await supabase
       .from('sellers')
       .select('id, business_name, slug, category, city, logo_url')
+      .eq('is_personal_shim', false)
+      .is('deactivated_at', null)
       .order('rating', { ascending: false })
       .limit(20)
     setRecommended((recRows ?? []).filter((s) => !excludeIds.includes(s.id)).slice(0, 5))

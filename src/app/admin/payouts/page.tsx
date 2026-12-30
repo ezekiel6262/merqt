@@ -1,9 +1,13 @@
+import { notFound } from 'next/navigation'
+import { currentUserIsAdmin } from '@/lib/admin'
 import { createAdminClient } from '@/lib/supabase/admin'
 import { PayoutsQueueClient } from './PayoutsQueueClient'
 
 export const dynamic = 'force-dynamic'
 
 export default async function AdminPayoutsPage() {
+  if (!(await currentUserIsAdmin())) notFound()
+
   const admin = createAdminClient()
   const { data: payouts } = await admin
     .from('orders')

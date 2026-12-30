@@ -19,7 +19,7 @@ export default async function MarketplacePage({
     .eq('slug', slug)
     .single()
 
-  if (!seller) notFound()
+  if (!seller || seller.is_personal_shim) notFound()
 
   const { data: products } = await supabase
     .from('products')

@@ -123,7 +123,7 @@ function ActivityInner() {
 
     const { data: convoRows } = await supabase
       .from('conversations')
-      .select('*, buyer:users(name, avatar_url, slug), seller:sellers(business_name, slug, logo_url), messages(id, text, sender_user_id, read_at, created_at)')
+      .select('*, buyer:users(name, avatar_url, slug), seller:sellers(business_name, slug, logo_url, is_personal_shim), messages(id, text, sender_user_id, read_at, created_at)')
       .or(orFilter)
       .order('created_at', { ascending: false })
 
@@ -266,7 +266,7 @@ function ActivityInner() {
   const selectedConvoIAmBuyer = !!(selectedConvo && ownUserId && selectedConvo.buyer_id === ownUserId)
   const selectedConvoProfileHref = selectedConvo
     ? selectedConvoIAmBuyer
-      ? selectedConvo.seller?.slug ? `/@${selectedConvo.seller.slug}` : null
+      ? selectedConvo.seller?.slug && !selectedConvo.seller.is_personal_shim ? `/@${selectedConvo.seller.slug}` : null
       : selectedConvo.buyer?.slug ? `/u/${selectedConvo.buyer.slug}` : null
     : null
 
@@ -371,7 +371,7 @@ function ActivityInner() {
 
             {offers.length > 0 && (
               <>
-                <h2 className="font-serif text-lg font-semibold text-merqt-text mb-3.5">Offers you've sent</h2>
+                <h2 className="font-serif text-lg font-semibold text-merqt-text mb-3.5">Offers you&apos;ve sent</h2>
                 <div className="flex flex-col gap-3.5 mb-7">
                   {offers.map((o) => (
                     <Card key={o.id} className="p-4">
@@ -605,7 +605,7 @@ function ActivityInner() {
                 const otherName = iAmBuyer ? c.seller?.business_name : c.buyer?.name || 'Client'
                 const otherAvatar = iAmBuyer ? c.seller?.logo_url : c.buyer?.avatar_url
                 const otherProfileHref = iAmBuyer
-                  ? c.seller?.slug ? `/@${c.seller.slug}` : null
+                  ? c.seller?.slug && !c.seller.is_personal_shim ? `/@${c.seller.slug}` : null
                   : c.buyer?.slug ? `/u/${c.buyer.slug}` : null
                 const msgs = c.messages ?? []
                 const last = msgs[msgs.length - 1]

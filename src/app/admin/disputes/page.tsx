@@ -1,9 +1,13 @@
+import { notFound } from 'next/navigation'
+import { currentUserIsAdmin } from '@/lib/admin'
 import { createAdminClient } from '@/lib/supabase/admin'
 import { DisputesQueueClient } from './DisputesQueueClient'
 
 export const dynamic = 'force-dynamic'
 
 export default async function AdminDisputesPage() {
+  if (!(await currentUserIsAdmin())) notFound()
+
   const admin = createAdminClient()
   const { data: disputes } = await admin
     .from('orders')

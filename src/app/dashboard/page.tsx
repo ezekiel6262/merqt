@@ -631,7 +631,7 @@ export default function DashboardPage() {
         {seller.deactivated_at ? (
           <Card className="p-3.5 mb-5 border-merqt-ochre-dark">
             <p className="text-sm font-semibold mb-1">Your business is deactivated</p>
-            <p className="text-xs text-merqt-text-muted mb-2.5">It's hidden from Discover and your public profile shows as no longer active. Reactivating brings it back exactly as it was.</p>
+            <p className="text-xs text-merqt-text-muted mb-2.5">It&apos;s hidden from Discover and your public profile shows as no longer active. Reactivating brings it back exactly as it was.</p>
             {deactivateError && <p className="text-xs text-merqt-ochre-dark mb-2">{deactivateError}</p>}
             <Button variant="primary" size="sm" disabled={deactivating} onClick={toggleDeactivate}>
               {deactivating ? 'Reactivating...' : 'Reactivate business'}

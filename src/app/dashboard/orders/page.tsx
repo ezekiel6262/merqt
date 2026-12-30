@@ -418,7 +418,7 @@ export default function SellerOrdersPage() {
 
         {buyerRequests.length > 0 && (
           <>
-            <h2 className="font-serif text-lg font-semibold text-merqt-text mt-7 mb-3.5">Requests you're helping with</h2>
+            <h2 className="font-serif text-lg font-semibold text-merqt-text mt-7 mb-3.5">Requests you&apos;re helping with</h2>
             <div className="flex flex-col gap-3.5">
               {buyerRequests.map((r) => {
                 const requestActionLabel = REQUEST_LABEL[r.status]

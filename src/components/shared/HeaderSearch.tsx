@@ -28,7 +28,7 @@ export function HeaderSearch({ className = '' }: { className?: string }) {
     if (q.length < 2) { setSellers([]); setUsers([]); return }
     const timeout = setTimeout(async () => {
       const [{ data: sellerRows }, { data: userRows }] = await Promise.all([
-        supabase.from('sellers').select('id, business_name, slug, category, city, logo_url').ilike('business_name', `%${q}%`).limit(5),
+        supabase.from('sellers').select('id, business_name, slug, category, city, logo_url').eq('is_personal_shim', false).is('deactivated_at', null).ilike('business_name', `%${q}%`).limit(5),
         supabase.from('users').select('id, name, slug, avatar_url').ilike('name', `%${q}%`).not('slug', 'is', null).limit(5),
       ])
       setSellers(sellerRows ?? [])
