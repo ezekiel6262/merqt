@@ -12,6 +12,9 @@ export default async function AdminLayout({ children }: { children: React.ReactN
           <Link href="/admin" className="text-[13px] font-semibold text-merqt-text-muted hover:text-merqt-text">
             Overview
           </Link>
+          <Link href="/admin/refunds" className="text-[13px] font-semibold text-merqt-text-muted hover:text-merqt-text">
+            Refunds
+          </Link>
           <Link href="/admin/verifications" className="text-[13px] font-semibold text-merqt-text-muted hover:text-merqt-text">
             Verifications
           </Link>
