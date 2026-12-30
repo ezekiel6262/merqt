@@ -8,6 +8,7 @@ import Link from 'next/link'
 import { CldUploadWidget } from 'next-cloudinary'
 import { useSupabaseClient } from '@/lib/supabase/client'
 import { ensureUserRow } from '@/lib/ensureUser'
+import { openConversation } from '@/lib/conversations'
 import { formatNaira } from '@/lib/format'
 import { Button } from '@/components/ui/Button'
 import { Card } from '@/components/ui/Card'
@@ -166,7 +167,8 @@ function ActivityInner() {
 
     if (!userRow) { setSaving(false); return }
 
-    const { data: newReview } = await supabase.from('reviews').insert({
+    setOrderError(null)
+    const { data: newReview, error: reviewError } = await supabase.from('reviews').insert({
       order_id: order.id,
       buyer_id: userRow.id,
       seller_id: order.seller_id,
@@ -175,6 +177,13 @@ function ActivityInner() {
       body: body || null,
       photo_urls: reviewPhotos.length > 0 ? reviewPhotos : null,
     }).select('id').single()
+
+    // Keep what they wrote so they can try again.
+    if (reviewError) {
+      setOrderError({ id: order.id, message: reviewError.message })
+      setSaving(false)
+      return
+    }
 
     if (newReview) {
       // Awaited (not fire-and-forget) so the request can't be dropped by the
@@ -204,17 +213,21 @@ function ActivityInner() {
   async function submitDispute(order: any) {
     if (reportReason.trim().length < 3) return
     setReportSaving(true)
+    setOrderError(null)
     try {
-      await fetch('/api/agents/shepherd/report-dispute', {
+      const res = await fetch('/api/agents/shepherd/report-dispute', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ orderId: order.id, reason: reportReason }),
       })
-    } finally {
+      if (!res.ok) throw new Error()
       setReporting(null)
       setReportReason('')
-      setReportSaving(false)
       loadActivity()
+    } catch {
+      setOrderError({ id: order.id, message: 'Your report was not sent. Please try again.' })
+    } finally {
+      setReportSaving(false)
     }
   }
 
@@ -246,13 +259,45 @@ function ActivityInner() {
     }
   }
 
+  async function finishPayment(order: any) {
+    setReleasingId(order.id)
+    setOrderError(null)
+    try {
+      const res = await fetch('/api/payments/paystack/initialize', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ orderId: order.id }),
+      })
+      const data = await res.json()
+      if (!res.ok) throw new Error(data.error)
+      window.location.href = data.authorizationUrl
+    } catch (err: any) {
+      setOrderError({ id: order.id, message: err?.message || 'Could not start payment. Please try again.' })
+      setReleasingId(null)
+    }
+  }
+
+  async function messageBusiness(order: any) {
+    setOrderError(null)
+    try {
+      const convo = await openConversation(supabase, order.buyer_id, order.seller_id)
+      await loadConversations()
+      setSelectedConvoId(convo)
+      setMessageDraft(`Hi, about my order for ${order.product?.name ?? 'your listing'}: `)
+      setTab('messages')
+    } catch {
+      setOrderError({ id: order.id, message: 'Could not open the chat. Please try again.' })
+    }
+  }
+
   async function confirmCancel(order: any) {
     const reason = cancelReasonDraft[order.id]
     if (!reason) return
-    await supabase
+    const { error } = await supabase
       .from('orders')
       .update({ status: 'cancelled', status_changed_at: new Date().toISOString(), cancel_reason: reason })
       .eq('id', order.id)
+    setOrderError(error ? { id: order.id, message: error.message } : null)
     setConfirmingCancelId(null)
     loadActivity()
   }
@@ -442,6 +487,17 @@ function ActivityInner() {
                       <p className="text-[11.5px] text-merqt-text-muted mt-1">Cancellation reason: {o.cancel_reason}</p>
                     )}
 
+                    {o.payment_method === 'platform' && o.payment_status === 'pending' && !isTerminal(o.status) && (
+                      <div className="bg-merqt-indigo-soft rounded p-2.5 mt-2 mb-2">
+                        <p className="text-xs text-merqt-indigo-dark mb-2">
+                          You haven&apos;t paid for this order yet. {o.seller?.business_name} will start once you do.
+                        </p>
+                        <Button variant="primary" className="w-full" disabled={releasingId === o.id} onClick={() => finishPayment(o)}>
+                          {releasingId === o.id ? 'Opening payment...' : 'Finish payment'}
+                        </Button>
+                      </div>
+                    )}
+
                     {isDelivered && o.payment_status === 'paid' && (
                       <div className="bg-merqt-success-soft border border-merqt-success rounded p-2.5 mt-2 mb-2">
                         <p className="text-xs text-merqt-success-dark mb-2">
@@ -473,6 +529,10 @@ function ActivityInner() {
                     {isDelivered && o.payment_status === 'released' && (
                       <p className="text-[11.5px] text-merqt-success-dark mt-1 mb-1">Payment released to the business.</p>
                     )}
+
+                    <Button variant="ghost" className="w-full mt-2" onClick={() => messageBusiness(o)}>
+                      Message {o.seller?.business_name}
+                    </Button>
 
                     {isDelivered && !hasReview && reviewing !== o.id && (
                       <Button variant="ghost" className="w-full mt-2" onClick={() => setReviewing(o.id)}>
@@ -632,9 +692,6 @@ function ActivityInner() {
                 const iAmBuyer = c.buyer && ownUserId && c.buyer_id === ownUserId
                 const otherName = iAmBuyer ? c.seller?.business_name : c.buyer?.name || 'Client'
                 const otherAvatar = iAmBuyer ? c.seller?.logo_url : c.buyer?.avatar_url
-                const otherProfileHref = iAmBuyer
-                  ? c.seller?.slug && !c.seller.is_personal_shim ? `/@${c.seller.slug}` : null
-                  : c.buyer?.slug ? `/u/${c.buyer.slug}` : null
                 const msgs = c.messages ?? []
                 const last = msgs[msgs.length - 1]
                 const unread = msgs.filter((m: any) => m.sender_user_id !== ownUserId && !m.read_at).length
@@ -644,21 +701,9 @@ function ActivityInner() {
                     onClick={() => setSelectedConvoId(c.id)}
                     className={`flex items-center gap-2.5 px-4 py-3 cursor-pointer border-b border-merqt-border ${selectedConvoId === c.id ? 'bg-merqt-indigo-soft' : 'hover:bg-merqt-bg'}`}
                   >
-                    {otherProfileHref ? (
-                      <Link href={otherProfileHref} onClick={(e) => e.stopPropagation()} className="flex-shrink-0">
-                        <Avatar src={otherAvatar} name={otherName || '?'} size={36} shape={iAmBuyer ? 'square' : 'circle'} />
-                      </Link>
-                    ) : (
-                      <Avatar src={otherAvatar} name={otherName || '?'} size={36} shape={iAmBuyer ? 'square' : 'circle'} />
-                    )}
+                    <Avatar src={otherAvatar} name={otherName || '?'} size={36} shape={iAmBuyer ? 'square' : 'circle'} />
                     <div className="min-w-0 flex-1">
-                      {otherProfileHref ? (
-                        <Link href={otherProfileHref} onClick={(e) => e.stopPropagation()} className="text-[13.5px] font-semibold truncate hover:underline block">
-                          {otherName}
-                        </Link>
-                      ) : (
-                        <div className="text-[13.5px] font-semibold truncate">{otherName}</div>
-                      )}
+                      <div className="text-[13.5px] font-semibold truncate">{otherName}</div>
                       <div className="text-xs text-merqt-text-muted truncate">{last?.text ?? 'No messages yet'}</div>
                     </div>
                     {unread > 0 && (

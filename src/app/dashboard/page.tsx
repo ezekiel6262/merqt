@@ -250,7 +250,7 @@ export default function DashboardPage() {
       const res = await fetch('/api/agents/moderation/check', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ sellerId: seller.id, name, description, price, type, negotiable, images }),
+        body: JSON.stringify({ sellerId: seller.id, name, description, price, type, negotiable: type === 'physical' && negotiable, images }),
       })
       const data = await res.json()
       if (!res.ok) {
@@ -827,10 +827,14 @@ export default function DashboardPage() {
                 )}
               </div>
 
-              <label className="flex items-center gap-2 text-sm">
-                <input type="checkbox" checked={negotiable} onChange={(e) => setNegotiable(e.target.checked)} />
-                Allow clients to make offers
-              </label>
+              {type === 'physical' ? (
+                <label className="flex items-center gap-2 text-sm">
+                  <input type="checkbox" checked={negotiable} onChange={(e) => setNegotiable(e.target.checked)} />
+                  Allow clients to make offers
+                </label>
+              ) : (
+                <p className="text-xs text-merqt-text-muted">Clients can suggest their budget when they request a service.</p>
+              )}
               {error && <p className="text-sm text-merqt-ochre-dark">{error}</p>}
               <Button variant="primary" className="w-full" size="lg" disabled={!name || !price || saving} onClick={addProduct}>
                 {saving ? 'Adding...' : 'Add to my profile'}

@@ -1,7 +1,7 @@
 'use client'
 /* eslint-disable @typescript-eslint/no-explicit-any */
 
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { useUser } from '@clerk/nextjs'
 import { useSupabaseClient } from '@/lib/supabase/client'
 import { formatNaira } from '@/lib/format'
@@ -22,6 +22,16 @@ export function RequestClient({ service, seller }: { service: any; seller: any }
   const [budget, setBudget] = useState('')
   const [sending, setSending] = useState(false)
   const [error, setError] = useState('')
+  const [isOwnListing, setIsOwnListing] = useState(false)
+
+  useEffect(() => {
+    async function checkOwnership() {
+      if (!user) return
+      const { data } = await supabase.from('users').select('id').eq('clerk_id', user.id).maybeSingle()
+      setIsOwnListing(!!data && data.id === seller.user_id)
+    }
+    checkOwnership()
+  }, [user, supabase, seller.user_id])
 
   const canSend = description.trim().length >= 10
 
@@ -81,6 +91,17 @@ export function RequestClient({ service, seller }: { service: any; seller: any }
         <Card className="p-6 max-w-sm text-center">
           <p className="text-sm text-merqt-text-muted mb-4">Please sign in to request a service.</p>
           <a href="/login"><Button variant="primary">Sign in</Button></a>
+        </Card>
+      </div>
+    )
+  }
+
+  if (isOwnListing) {
+    return (
+      <div className="min-h-screen bg-merqt-bg flex items-center justify-center px-4">
+        <Card className="p-6 max-w-sm text-center">
+          <p className="text-sm text-merqt-text-muted mb-4">This is your own listing - you can&apos;t request it.</p>
+          <a href="/dashboard"><Button variant="primary">Go to dashboard</Button></a>
         </Card>
       </div>
     )

@@ -4,9 +4,11 @@ import { useState, useEffect } from 'react'
 import { useUser } from '@clerk/nextjs'
 import { useSupabaseClient } from '@/lib/supabase/client'
 import Link from 'next/link'
+import { useRouter } from 'next/navigation'
 import { formatNaira } from '@/lib/format'
 import { DISPUTE_CATEGORY_LABEL } from '@/lib/disputes'
 import { resolveActiveSellerId } from '@/lib/activeSeller'
+import { openConversation } from '@/lib/conversations'
 import { Button } from '@/components/ui/Button'
 import { Card } from '@/components/ui/Card'
 import { StatusPill, TypeTag } from '@/components/ui/StatusPill'
@@ -54,7 +56,15 @@ function isTerminal(status: string) {
   return status === 'delivered' || status === 'completed' || status === 'cancelled'
 }
 
+// An online order isn't real until it is paid for.
+function awaitingPayment(order: any) {
+  return order.payment_method === 'platform' && order.payment_status === 'pending'
+}
+
 export default function SellerOrdersPage() {
+  const router = useRouter()
+  const [actionError, setActionError] = useState<{ id: string; message: string } | null>(null)
+  const [openingChatId, setOpeningChatId] = useState<string | null>(null)
   const { user } = useUser()
   const supabase = useSupabaseClient()
   const [orders, setOrders] = useState<any[]>([])
@@ -116,10 +126,12 @@ export default function SellerOrdersPage() {
   async function respondToOffer(offer: any, decision: 'accepted' | 'declined') {
     setRespondingOfferId(offer.id)
     try {
-      await supabase
+      const { error } = await supabase
         .from('offers')
         .update({ status: decision, responded_at: new Date().toISOString() })
         .eq('id', offer.id)
+      setActionError(error ? { id: offer.id, message: error.message } : null)
+      if (error) return
       setOffers((prev) => prev.filter((o) => o.id !== offer.id))
     } finally {
       setRespondingOfferId(null)
@@ -131,7 +143,11 @@ export default function SellerOrdersPage() {
   async function advanceRequestStatus(request: any) {
     const next = REQUEST_FLOW[request.status]
     if (!next) return
-    await supabase.from('buyer_requests').update({ status: next }).eq('id', request.id)
+    const { data, error } = await supabase
+      .from('buyer_requests').update({ status: next }).eq('id', request.id).select('id')
+    setActionError(error || !data?.length
+      ? { id: request.id, message: error?.message ?? 'This request has changed. Check it and try again.' }
+      : null)
     loadOrders()
   }
 
@@ -165,17 +181,30 @@ export default function SellerOrdersPage() {
     if (next === 'delivered' || next === 'completed') {
       updates.delivered_at = new Date().toISOString()
     }
-    await supabase.from('orders').update(updates).eq('id', order.id)
+    const { error } = await supabase.from('orders').update(updates).eq('id', order.id)
+    setActionError(error ? { id: order.id, message: error.message } : null)
     loadOrders()
+  }
+
+  async function messageClient(order: any) {
+    setOpeningChatId(order.id)
+    try {
+      const convo = await openConversation(supabase, order.buyer_id, order.seller_id)
+      router.push(`/activity?tab=messages&convo=${convo}&draft=${encodeURIComponent(`Hi, about your order for ${order.product?.name ?? 'my listing'}: `)}`)
+    } catch {
+      setActionError({ id: order.id, message: 'Could not open the chat. Please try again.' })
+      setOpeningChatId(null)
+    }
   }
 
   async function confirmCancel(order: any) {
     const reason = cancelReasonDraft[order.id]
     if (!reason) return
-    await supabase
+    const { error } = await supabase
       .from('orders')
       .update({ status: 'cancelled', status_changed_at: new Date().toISOString(), cancel_reason: reason })
       .eq('id', order.id)
+    setActionError(error ? { id: order.id, message: error.message } : null)
     setConfirmingCancelId(null)
     loadOrders()
   }
@@ -245,6 +274,7 @@ export default function SellerOrdersPage() {
                     </div>
                     <p className="font-mono text-sm font-semibold text-merqt-indigo">{formatNaira(o.amount)}</p>
                   </div>
+                  {actionError?.id === o.id && <p className="text-xs text-merqt-ochre-dark mb-2">{actionError?.message}</p>}
                   {o.message && <p className="text-sm text-merqt-text-muted mb-3">&ldquo;{o.message}&rdquo;</p>}
                   <div className="flex gap-2">
                     <Button
@@ -360,12 +390,20 @@ export default function SellerOrdersPage() {
                       <p><span className="text-merqt-text-muted">Deliver to:</span> {o.delivery_address}{o.delivery_city ? ', ' + o.delivery_city : ''}</p>
                     )}
                     <p><span className="text-merqt-text-muted">Payment:</span> {o.payment_method === 'platform' ? 'Through Merqt' : 'Direct to you'}</p>
+                    {o.note && (
+                      <p className="break-words"><span className="text-merqt-text-muted">Note:</span> {o.note}</p>
+                    )}
                   </div>
                 )}
 
                 {isCancelled && o.cancel_reason && (
                   <p className="text-[11.5px] text-merqt-text-muted mb-2">Cancellation reason: {o.cancel_reason}</p>
                 )}
+
+                {awaitingPayment(o) && !isCancelled && (
+                  <p className="text-xs text-merqt-text-muted mb-2">Waiting for the client to pay. Don&apos;t send anything yet.</p>
+                )}
+                {actionError?.id === o.id && <p className="text-xs text-merqt-ochre-dark mb-2">{actionError?.message}</p>}
 
                 {confirmingCancelId === o.id ? (
                   <div className="border-t border-merqt-border pt-3">
@@ -393,7 +431,7 @@ export default function SellerOrdersPage() {
                   </div>
                 ) : (
                   <div className="flex gap-2">
-                    {actionLabel && !isCancelled && (
+                    {actionLabel && !isCancelled && !awaitingPayment(o) && (
                       <Button variant="primary" className="flex-1" onClick={() => advanceStatus(o)}>
                         {actionLabel}
                       </Button>
@@ -403,6 +441,9 @@ export default function SellerOrdersPage() {
                         {o.is_service ? 'Completed' : 'Delivered'}
                       </p>
                     )}
+                    <Button variant="ghost" disabled={openingChatId === o.id} onClick={() => messageClient(o)}>
+                      Message
+                    </Button>
                     {cancellable && (
                       <button onClick={() => setConfirmingCancelId(o.id)}
                         className="border border-merqt-border text-merqt-text-muted rounded px-3 py-2 text-xs font-semibold">
@@ -440,6 +481,7 @@ export default function SellerOrdersPage() {
                       // eslint-disable-next-line @next/next/no-img-element
                       <img src={r.image_url} alt="" className="w-full max-h-56 object-cover rounded mb-2.5" />
                     )}
+                    {actionError?.id === r.id && <p className="text-xs text-merqt-ochre-dark mb-2">{actionError?.message}</p>}
                     {requestActionLabel && (
                       <Button variant="primary" className="w-full" onClick={() => advanceRequestStatus(r)}>
                         {requestActionLabel}

@@ -36,6 +36,10 @@ export function OrderClient({
   const [payment, setPayment] = useState<'platform' | 'direct'>('direct')
   const [placing, setPlacing] = useState(false)
   const [error, setError] = useState('')
+  const [collecting, setCollecting] = useState(false)
+  // Set once the order is saved but paying hasn't started, so trying again
+  // pays for that order instead of placing another.
+  const [unpaidOrderId, setUnpaidOrderId] = useState<string | null>(null)
 
   const [verifyingPayment, setVerifyingPayment] = useState(!!verifyReference)
   const [paymentVerified, setPaymentVerified] = useState(false)
@@ -125,12 +129,30 @@ export function OrderClient({
   const negotiatedTotal = offer ? Number(offer.amount) : null
   const total = negotiatedTotal ?? product.price * quantity
 
+  const needsAddress = !isService && !collecting && address.trim() === ''
+
+  async function startPayment(orderId: string) {
+    const res = await fetch('/api/payments/paystack/initialize', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ orderId }),
+    })
+    const data = await res.json()
+    if (!res.ok) throw new Error(data.error ?? 'Could not start payment')
+    window.location.href = data.authorizationUrl
+  }
+
   async function placeOrder() {
     if (!user) return
     setPlacing(true)
     setError('')
 
     try {
+      if (unpaidOrderId) {
+        await startPayment(unpaidOrderId)
+        return
+      }
+
       const buyerId = await ensureUserRow(supabase, user)
 
       const { data: newOrder, error: oErr } = await supabase
@@ -144,8 +166,8 @@ export function OrderClient({
           payment_method: payment,
           payment_status: 'pending',
           status: 'pending',
-          delivery_address: address || null,
-          delivery_city: city || null,
+          delivery_address: collecting ? 'Client will collect it' : address.trim() || null,
+          delivery_city: collecting ? null : city.trim() || null,
           note: note || null,
           offer_id: offer?.id ?? null,
         })
@@ -154,14 +176,8 @@ export function OrderClient({
       if (oErr) throw oErr
 
       if (payment === 'platform') {
-        const res = await fetch('/api/payments/paystack/initialize', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ orderId: newOrder.id }),
-        })
-        const data = await res.json()
-        if (!res.ok) throw new Error(data.error ?? 'Could not start payment')
-        window.location.href = data.authorizationUrl
+        setUnpaidOrderId(newOrder.id)
+        await startPayment(newOrder.id)
         return
       }
 
@@ -280,17 +296,30 @@ export function OrderClient({
             )}
 
             <label className="block text-xs text-merqt-text-muted mb-1.5">Delivery address</label>
-            <input className="w-full border border-merqt-border rounded px-3 py-2.5 text-sm mb-2.5 outline-none focus:border-merqt-indigo"
-              value={address} onChange={(e) => setAddress(e.target.value)}
-              placeholder="Street address" />
-            <input className="w-full border border-merqt-border rounded px-3 py-2.5 text-sm mb-2.5 outline-none focus:border-merqt-indigo"
-              value={city} onChange={(e) => setCity(e.target.value)}
-              placeholder="City" />
+            {!collecting && (
+              <>
+                <input className="w-full border border-merqt-border rounded px-3 py-2.5 text-sm mb-2.5 outline-none focus:border-merqt-indigo"
+                  value={address} onChange={(e) => setAddress(e.target.value)}
+                  placeholder="Street address" />
+                <input className="w-full border border-merqt-border rounded px-3 py-2.5 text-sm mb-2.5 outline-none focus:border-merqt-indigo"
+                  value={city} onChange={(e) => setCity(e.target.value)}
+                  placeholder="City" />
+              </>
+            )}
+            {!isService && (
+              <label className="flex items-center gap-2 text-sm mb-3">
+                <input type="checkbox" checked={collecting} onChange={(e) => setCollecting(e.target.checked)} />
+                I&apos;ll collect it myself
+              </label>
+            )}
             <textarea className="w-full border border-merqt-border rounded px-3 py-2.5 text-sm resize-none outline-none focus:border-merqt-indigo mb-5"
               rows={2} value={note} onChange={(e) => setNote(e.target.value)}
               placeholder="Note to business (optional)" />
 
-            <Button variant="primary" size="lg" className="w-full" onClick={() => setStep(1)}>Continue</Button>
+            <Button variant="primary" size="lg" className="w-full" disabled={needsAddress} onClick={() => setStep(1)}>Continue</Button>
+            {needsAddress && (
+              <p className="text-xs text-merqt-text-muted text-center mt-2">Add a delivery address, or choose to collect it yourself</p>
+            )}
           </Card>
         )}
 
@@ -319,7 +348,7 @@ export function OrderClient({
             <div className="text-[15px] font-semibold mb-4">Order summary</div>
             <div className="flex flex-col gap-2.5 text-[13.5px] mb-5">
               <div className="flex justify-between"><span className="text-merqt-text-muted">Item</span><span>{product.name} × {quantity}</span></div>
-              <div className="flex justify-between"><span className="text-merqt-text-muted">Delivery to</span><span className="max-w-[260px] text-right">{address || 'Not provided'}{city ? `, ${city}` : ''}</span></div>
+              <div className="flex justify-between"><span className="text-merqt-text-muted">Delivery to</span><span className="max-w-[260px] text-right">{collecting ? 'You will collect it' : `${address || 'Not provided'}${city ? `, ${city}` : ''}`}</span></div>
               <div className="flex justify-between"><span className="text-merqt-text-muted">Payment</span><span>{payment === 'platform' ? 'Escrow through Merqt' : 'Direct to seller'}</span></div>
               <div className="flex justify-between items-center">
                 <span className="text-merqt-text-muted">Escrow status</span>
@@ -331,9 +360,14 @@ export function OrderClient({
                 <span>Total</span><span className="font-mono">{formatNaira(total)}</span>
               </div>
             </div>
-            {error && <p className="text-sm text-merqt-ochre-dark mb-2.5">{error}</p>}
+            {error && (
+              <p className="text-sm text-merqt-ochre-dark mb-2.5">
+                {error}
+                {unpaidOrderId && <> Your order is saved. Try the payment again now, or later from your <a href="/activity" className="underline">Activity page</a>.</>}
+              </p>
+            )}
             <div className="flex gap-2.5">
-              <Button variant="ghost" size="lg" onClick={() => setStep(1)}>Back</Button>
+              {!unpaidOrderId && <Button variant="ghost" size="lg" onClick={() => setStep(1)}>Back</Button>}
               <Button variant="primary" size="lg" className="flex-1" disabled={placing} onClick={placeOrder}>
                 {placing
                   ? payment === 'platform' ? 'Redirecting to payment...' : 'Placing order...'

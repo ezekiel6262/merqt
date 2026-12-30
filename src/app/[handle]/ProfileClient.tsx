@@ -7,6 +7,7 @@ import { useRouter } from 'next/navigation'
 import { useUser } from '@clerk/nextjs'
 import { useSupabaseClient } from '@/lib/supabase/client'
 import { ensureUserRow } from '@/lib/ensureUser'
+import { openConversation } from '@/lib/conversations'
 import { NATIONWIDE } from '@/lib/places'
 import type { PostKind } from '@/lib/businessPosts'
 import { computeTrustBadges, ExtendedBadgeSignals } from '@/lib/badges'
@@ -81,16 +82,7 @@ export function ProfileClient({
     setMessaging(true)
     try {
       const userId = await ensureUserRow(supabase, user)
-      const { data: existing } = await supabase
-        .from('conversations').select('id').eq('buyer_id', userId).eq('seller_id', seller.id).single()
-
-      let conversationId = existing?.id
-      if (!conversationId) {
-        const { data: created, error } = await supabase
-          .from('conversations').insert({ buyer_id: userId, seller_id: seller.id }).select('id').single()
-        if (error) throw error
-        conversationId = created.id
-      }
+      const conversationId = await openConversation(supabase, userId, seller.id)
       router.push(`/activity?tab=messages&convo=${conversationId}`)
     } finally {
       setMessaging(false)

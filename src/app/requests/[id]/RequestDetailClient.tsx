@@ -150,7 +150,7 @@ export function RequestDetailClient({ request }: { request: any }) {
               )}
             </div>
           ) : claimed ? (
-            <span className="text-sm text-merqt-text-muted">This request has already been claimed by another seller</span>
+            <span className="text-sm text-merqt-text-muted">This request is no longer open</span>
           ) : (
             <Button variant="primary" disabled={responding} onClick={respond}>
               {responding ? 'Responding...' : 'I can help'}

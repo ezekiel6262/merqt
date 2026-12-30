@@ -39,11 +39,12 @@ export async function respondToRequest(
     .from('buyer_requests')
     .update({ status: 'responded', responding_seller_id: sellerId })
     .eq('id', request.id)
+    .eq('status', 'open')
     .is('responding_seller_id', null)
     .select('id')
     .single()
 
-  if (!claimed) return null // someone else already claimed it
+  if (!claimed) return null // already claimed, or cancelled by the client
 
   const { data: existingConvo } = await supabase
     .from('conversations').select('id').eq('buyer_id', request.buyer_id).eq('seller_id', sellerId).single()

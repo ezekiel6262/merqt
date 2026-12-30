@@ -17,7 +17,7 @@ export async function POST(req: Request) {
 
   const { data: order } = await admin
     .from('orders')
-    .select('id, buyer_id, product_id, total_amount, payment_method, payment_status')
+    .select('id, buyer_id, product_id, total_amount, payment_method, payment_status, status')
     .eq('id', orderId)
     .eq('buyer_id', buyerUser.id)
     .single()
@@ -28,6 +28,10 @@ export async function POST(req: Request) {
   }
   if (order.payment_status === 'paid' || order.payment_status === 'released') {
     return NextResponse.json({ error: 'This order has already been paid' }, { status: 400 })
+  }
+
+  if (order.status === 'cancelled') {
+    return NextResponse.json({ error: 'This order was cancelled' }, { status: 400 })
   }
 
   const reference = `merqt_${order.id}_${Date.now()}`
