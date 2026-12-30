@@ -41,7 +41,13 @@ export default async function ProfilePage({
     .eq('hidden', false)
     .order('created_at', { ascending: false })
 
+  const { data: businessPosts } = await supabase
+    .from('business_posts')
+    .select('id, kind, item, quantity')
+    .eq('seller_id', seller.id).eq('active', true).eq('moderation_status', 'approved')
+    .order('created_at', { ascending: false })
+
   const badgeSignals = await computeExtendedBadgeSignals(seller.id)
 
-  return <ProfileClient seller={seller} reviews={reviews ?? []} badgeSignals={badgeSignals} />
+  return <ProfileClient seller={seller} reviews={reviews ?? []} businessPosts={businessPosts ?? []} badgeSignals={badgeSignals} />
 }

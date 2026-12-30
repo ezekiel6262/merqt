@@ -8,6 +8,7 @@ import { useUser } from '@clerk/nextjs'
 import { useSupabaseClient } from '@/lib/supabase/client'
 import { ensureUserRow } from '@/lib/ensureUser'
 import { NATIONWIDE } from '@/lib/places'
+import type { PostKind } from '@/lib/businessPosts'
 import { computeTrustBadges, ExtendedBadgeSignals } from '@/lib/badges'
 import { Badge } from '@/components/ui/Badge'
 import { Button } from '@/components/ui/Button'
@@ -21,10 +22,12 @@ const STRIPE_BG =
 export function ProfileClient({
   seller,
   reviews,
+  businessPosts,
   badgeSignals,
 }: {
   seller: any
   reviews: any[]
+  businessPosts: { id: string; kind: string; item: string; quantity: string | null }[]
   badgeSignals: ExtendedBadgeSignals
 }) {
   const { user, isSignedIn } = useUser()
@@ -170,6 +173,16 @@ export function ProfileClient({
             )}
 
             {seller.bio && <p className="text-[14.5px] leading-relaxed text-merqt-text mb-5">{seller.bio}</p>}
+
+            {(['offer', 'need'] as PostKind[]).map((kind) => {
+              const posts = businessPosts.filter((p) => p.kind === kind)
+              return posts.length > 0 && (
+                <p key={kind} className="text-sm text-merqt-text-muted mb-4 break-words">
+                  <span className="font-semibold text-merqt-text">{kind === 'offer' ? 'Supplies businesses with' : 'Looking for'}:</span>{' '}
+                  {posts.map((p) => (p.quantity ? `${p.item} (${p.quantity})` : p.item)).join(' · ')}
+                </p>
+              )
+            })}
 
             <div className="flex gap-7 border-t border-merqt-border pt-4">
               <Stat value={Number(seller.rating).toFixed(1)} label="rating" />

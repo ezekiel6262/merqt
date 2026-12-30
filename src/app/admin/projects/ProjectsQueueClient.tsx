@@ -5,7 +5,17 @@ import { useState } from 'react'
 import { Button } from '@/components/ui/Button'
 import { Card } from '@/components/ui/Card'
 
-export function ProjectsQueueClient({ initialProjects }: { initialProjects: any[] }) {
+export function ProjectsQueueClient({
+  initialProjects,
+  endpoint = '/api/admin/projects',
+  heading = 'Flagged projects',
+  intro = 'Projects the AI safety check flagged or could not check, waiting on a human decision.',
+}: {
+  initialProjects: any[]
+  endpoint?: string
+  heading?: string
+  intro?: string
+}) {
   const [projects, setProjects] = useState(initialProjects)
   const [error, setError] = useState('')
   const [busyId, setBusyId] = useState<string | null>(null)
@@ -15,7 +25,7 @@ export function ProjectsQueueClient({ initialProjects }: { initialProjects: any[
   async function decide(projectId: string, decision: 'approve' | 'reject', reason?: string) {
     setBusyId(projectId)
     try {
-      const res = await fetch(`/api/admin/projects/${projectId}/decide`, {
+      const res = await fetch(`${endpoint}/${projectId}/decide`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ decision, reason }),
@@ -32,8 +42,8 @@ export function ProjectsQueueClient({ initialProjects }: { initialProjects: any[
   return (
     <div className="min-h-screen bg-merqt-bg py-8 px-5">
       <div className="max-w-2xl mx-auto">
-        <h1 className="font-serif text-2xl font-semibold text-merqt-text mb-1">Flagged projects</h1>
-        <p className="text-sm text-merqt-text-muted mb-6">Projects the AI safety check flagged or could not check, waiting on a human decision.</p>
+        <h1 className="font-serif text-2xl font-semibold text-merqt-text mb-1">{heading}</h1>
+        <p className="text-sm text-merqt-text-muted mb-6">{intro}</p>
 
         {error && <p className="text-sm text-merqt-ochre-dark mb-3">{error}</p>}
 

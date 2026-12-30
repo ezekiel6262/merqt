@@ -21,11 +21,13 @@ function messageFor(n: any): string {
     case 'request_accepted': return `${actorName} can help with your request`
     case 'offer_accepted': return `${actorName} accepted your offer`
     case 'project_confirmation_requested': return `${actorName} tagged you as a client on a project - confirm it happened`
+    case 'business_match': return `${actorName} could be a good business match for you`
     default: return `${actorName} sent you an update`
   }
 }
 
 function hrefFor(n: any): string {
+  if (n.type === 'business_match') return '/network/business'
   if (n.post_id) return '/network'
   if (n.request_id || n.type === 'offer_accepted') return '/activity'
   if (n.actor_seller?.slug) return `/@${n.actor_seller.slug}`
@@ -88,6 +90,7 @@ export function NotificationBell({ userId }: { userId: string | null }) {
       <button
         type="button"
         onClick={handleOpen}
+        aria-label="Notifications"
         className="relative w-8 h-8 flex items-center justify-center rounded-full hover:bg-merqt-bg text-merqt-text-muted flex-shrink-0"
       >
         <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">

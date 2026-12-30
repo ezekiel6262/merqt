@@ -63,7 +63,7 @@ function ActivityInner() {
   const [ownUserId, setOwnUserId] = useState<string | null>(null)
   const [conversations, setConversations] = useState<any[]>([])
   const [selectedConvoId, setSelectedConvoId] = useState<string | null>(searchParams.get('convo'))
-  const [messageDraft, setMessageDraft] = useState('')
+  const [messageDraft, setMessageDraft] = useState((searchParams.get('draft') ?? '').slice(0, 500))
   const [sending, setSending] = useState(false)
 
   async function loadActivity() {

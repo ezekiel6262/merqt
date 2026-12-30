@@ -13,6 +13,7 @@ import { Button } from '@/components/ui/Button'
 import { Card } from '@/components/ui/Card'
 import { Skeleton } from '@/components/ui/Skeleton'
 import { Avatar } from '@/components/ui/Avatar'
+import { NetworkTabs } from '@/components/shared/NetworkTabs'
 import { PostSocialBar } from '@/components/shared/PostSocialBar'
 import { PostOwnerControls } from '@/components/shared/PostOwnerControls'
 
@@ -246,6 +247,7 @@ export default function NetworkPage() {
 
         {/* Feed */}
         <div>
+          <NetworkTabs current="updates" />
           <h1 className="font-serif text-2xl font-semibold text-merqt-text mb-5">Your network</h1>
 
           {isSignedIn && ownSellers.length > 0 && (

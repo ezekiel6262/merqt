@@ -67,15 +67,17 @@ export function Navbar() {
     return () => { supabase.removeChannel(channel) }
   }, [supabase, user])
 
+  const isCurrent = (path: string) => pathname === path || (path === '/network' && !!pathname?.startsWith('/network/'))
+
   const linkClass = (path: string) =>
     'text-[13.5px] px-3.5 py-1.5 border-b-2 -mb-px transition-colors flex items-center gap-1.5 ' +
-    (pathname === path
+    (isCurrent(path)
       ? 'text-merqt-indigo font-bold border-merqt-indigo'
       : 'text-merqt-text-muted font-medium border-transparent hover:text-merqt-text')
 
   const tabClass = (path: string) =>
     'flex-1 flex flex-col items-center justify-center gap-0.5 py-1.5 ' +
-    (pathname === path ? 'text-merqt-indigo' : 'text-merqt-text-muted')
+    (isCurrent(path) ? 'text-merqt-indigo' : 'text-merqt-text-muted')
 
   return (
     <header className="bg-merqt-surface border-b border-merqt-border sticky top-0 z-50">
