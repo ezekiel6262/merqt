@@ -41,7 +41,7 @@ export type TradeChoice = { category: string; trade: string | null }
 
 export const groupOf = (trade: string) => GROUPS.find((g) => TRADE_GROUPS[g].includes(trade)) ?? null
 
-const FILLER = new Set(['a', 'an', 'the', 'in', 'at', 'near', 'me', 'my', 'for', 'and', 'to', 'who', 'can', 'i', 'need', 'want', 'around', 'someone', 'good', 'best'])
+const FILLER = new Set(['a', 'an', 'the', 'in', 'at', 'near', 'me', 'my', 'for', 'and', 'to', 'who', 'can', 'i', 'need', 'want', 'around', 'someone', 'good', 'best', 'fix', 'fixing'])
 const wordsOf = (text: string) => text.toLowerCase().split(/[^a-z0-9-]+/).filter(Boolean)
 const stem = (word: string) => (word.length > 3 && word.endsWith('s') ? word.slice(0, -1) : word)
 
