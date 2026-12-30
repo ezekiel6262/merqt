@@ -265,7 +265,7 @@ export default function OnboardingPage() {
         </div>
         <div className="text-center mb-7">
           <h1 className="font-serif text-2xl font-semibold text-merqt-text mb-1.5">Set up your business</h1>
-          <p className="text-merqt-text-muted text-sm">This is how customers find you. It takes 2 minutes. Just looking? Skip this and browse.</p>
+          <p className="text-merqt-text-muted text-sm">Professional, expert, shop or working alone: if you offer something, this is how customers find you. It takes 2 minutes. Just looking? Skip this and browse.</p>
         </div>
 
         <StepDots steps={STEP_LABELS} current={step} />

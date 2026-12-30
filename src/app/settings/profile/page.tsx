@@ -129,7 +129,7 @@ export default function ProfileSettingsPage() {
         {!hasBusiness && (
           <Card className="p-4 mb-4 flex items-center justify-between gap-3 flex-wrap">
             <p className="text-sm flex-1 min-w-[200px]">
-              <span className="font-semibold">Offer a service or sell something?</span> Create a business so customers can find you, even if you work alone.
+              <span className="font-semibold">Offer a service or sell something?</span> Create a business so customers can find you. That includes professionals, experts and people who work alone.
             </p>
             <Link href="/onboarding"><Button size="sm">Create a business</Button></Link>
           </Card>
