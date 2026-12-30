@@ -1,4 +1,5 @@
 import { notFound } from 'next/navigation'
+import { auth } from '@clerk/nextjs/server'
 import { currentUserIsAdmin } from '@/lib/admin'
 import Link from 'next/link'
 import { createAdminClient } from '@/lib/supabase/admin'
@@ -18,7 +19,7 @@ export default async function AdminOverviewPage() {
 
   const admin = createAdminClient()
 
-  const [pendingVerifications, flaggedReviews, flaggedListings, flaggedProjects, flaggedPosts, openDisputes, pendingPayouts, totalSellers, totalOrders] = await Promise.all([
+  const [pendingVerifications, flaggedReviews, flaggedListings, flaggedProjects, flaggedPosts, openDisputes, pendingPayouts, refundsNeeded, totalSellers, totalOrders] = await Promise.all([
     count(admin, 'sellers', { identity_status: 'pending' }),
     count(admin, 'reviews', { flagged_suspicious: true, hidden: false }),
     count(admin, 'products', { moderation_status: 'flagged' }),
@@ -26,11 +27,17 @@ export default async function AdminOverviewPage() {
     count(admin, 'business_posts', { moderation_status: 'flagged' }),
     count(admin, 'orders', { dispute_status: 'reported' }),
     count(admin, 'orders', { payment_status: 'released', payout_status: 'pending' }),
+    count(admin, 'orders', { refund_status: 'needed' }),
     count(admin, 'sellers', { is_personal_shim: false }),
     count(admin, 'orders', {}),
   ])
 
+  // Refund alerts go to whoever this page has already checked is the admin.
+  const { data: me } = await admin.from('users').select('id').eq('clerk_id', auth().userId!).maybeSingle()
+  if (me) await admin.from('platform_settings').upsert({ key: 'admin_user_id', value: me.id })
+
   const cards = [
+    { label: 'Refunds to send', value: refundsNeeded, href: '/admin/refunds' },
     { label: 'Pending verifications', value: pendingVerifications, href: '/admin/verifications' },
     { label: 'Flagged reviews', value: flaggedReviews, href: '/admin/reviews' },
     { label: 'Flagged listings', value: flaggedListings, href: '/admin/listings' },

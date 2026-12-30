@@ -320,7 +320,11 @@ export default function SellerOrdersPage() {
                       <StatusPill label={o.status} cancelled={isCancelled} />
                       {o.payment_method === 'platform' && (
                         <span className="text-[10.5px] font-bold px-2 py-1 rounded-pill bg-merqt-success-soft text-merqt-success-dark">
-                          {o.payment_status === 'released'
+                          {o.refund_status
+                            ? o.refund_status === 'refunded' ? 'Client refunded' : 'Refund on the way'
+                            : isCancelled
+                            ? 'Never paid'
+                            : o.payment_status === 'released'
                             ? 'Payment released'
                             : o.payment_status === 'paid'
                             ? 'Payment held in escrow'

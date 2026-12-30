@@ -43,6 +43,7 @@ export function OrderClient({
 
   const [verifyingPayment, setVerifyingPayment] = useState(!!verifyReference)
   const [paymentVerified, setPaymentVerified] = useState(false)
+  const [paidButCancelled, setPaidButCancelled] = useState(false)
   const [paymentVerifyError, setPaymentVerifyError] = useState('')
 
   useEffect(() => {
@@ -57,6 +58,7 @@ export function OrderClient({
         const data = await res.json()
         if (!res.ok) throw new Error(data.error ?? 'Payment could not be verified')
         setPaymentVerified(true)
+        setPaidButCancelled(data.cancelled === true)
       } catch (err: any) {
         setPaymentVerifyError(err.message ?? 'Payment could not be verified')
       } finally {
@@ -397,10 +399,12 @@ export function OrderClient({
               <>
                 <div className="w-12 h-12 rounded-full bg-merqt-success-soft text-merqt-success-dark flex items-center justify-center text-xl mx-auto mb-4">✓</div>
                 <div className="text-[17px] font-semibold mb-1.5">
-                  {paymentVerified ? 'Payment confirmed' : 'Order placed'}
+                  {paidButCancelled ? 'This order was cancelled' : paymentVerified ? 'Payment confirmed' : 'Order placed'}
                 </div>
                 <div className="text-[13.5px] text-merqt-text-muted mb-5">
-                  {paymentVerified
+                  {paidButCancelled
+                    ? 'Your payment arrived after the order was cancelled. Merqt has been told to refund you.'
+                    : paymentVerified
                     ? `Merqt is holding your payment in escrow. It'll be released to ${seller.business_name} once you confirm you've received your order.`
                     : `${seller.business_name} has received your order and will be in touch.`}
                 </div>

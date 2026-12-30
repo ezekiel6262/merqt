@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server'
 import { auth } from '@clerk/nextjs/server'
 import { createAdminClient } from '@/lib/supabase/admin'
 import { verifyTransaction } from '@/lib/paystack'
+import { recordOrderPayment } from '@/lib/orderPayments'
 
 export async function POST(req: Request) {
   const { userId } = auth()
@@ -17,7 +18,7 @@ export async function POST(req: Request) {
 
   const { data: order } = await admin
     .from('orders')
-    .select('id, buyer_id, total_amount, payment_status, paystack_reference')
+    .select('id, buyer_id, total_amount, payment_status, paystack_reference, status')
     .eq('id', orderId)
     .eq('buyer_id', buyerUser.id)
     .single()
@@ -28,7 +29,7 @@ export async function POST(req: Request) {
   }
 
   if (order.payment_status === 'paid' || order.payment_status === 'released') {
-    return NextResponse.json({ ok: true, alreadyVerified: true })
+    return NextResponse.json({ ok: true, alreadyVerified: true, cancelled: order.status === 'cancelled' })
   }
 
   try {
@@ -39,12 +40,10 @@ export async function POST(req: Request) {
       return NextResponse.json({ error: 'Payment could not be verified' }, { status: 400 })
     }
 
-    await admin
-      .from('orders')
-      .update({ payment_status: 'paid', paid_at: new Date().toISOString() })
-      .eq('id', order.id)
+    const saved = await recordOrderPayment(admin, order.id, reference)
+    if (!saved) return NextResponse.json({ error: 'Your payment went through but was not saved. Refresh this page to try again.' }, { status: 500 })
 
-    return NextResponse.json({ ok: true })
+    return NextResponse.json({ ok: true, cancelled: saved.cancelled })
   } catch (err) {
     return NextResponse.json({ error: err instanceof Error ? err.message : 'Could not verify payment' }, { status: 500 })
   }

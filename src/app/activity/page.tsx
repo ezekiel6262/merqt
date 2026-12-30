@@ -487,6 +487,14 @@ function ActivityInner() {
                       <p className="text-[11.5px] text-merqt-text-muted mt-1">Cancellation reason: {o.cancel_reason}</p>
                     )}
 
+                    {o.refund_status && (
+                      <p className="text-xs bg-merqt-indigo-soft text-merqt-indigo-dark rounded p-2.5 mt-2">
+                        {o.refund_status === 'needed'
+                          ? `You paid ${formatNaira(o.total_amount)} for this order. Merqt has been told to refund you.`
+                          : `Merqt sent your ${formatNaira(o.total_amount)} refund${o.refunded_at ? ` on ${new Date(o.refunded_at).toLocaleDateString('en-NG', { day: 'numeric', month: 'short' })}` : ''}. Your bank may take a few days to show it.`}
+                      </p>
+                    )}
+
                     {o.payment_method === 'platform' && o.payment_status === 'pending' && !isTerminal(o.status) && (
                       <div className="bg-merqt-indigo-soft rounded p-2.5 mt-2 mb-2">
                         <p className="text-xs text-merqt-indigo-dark mb-2">

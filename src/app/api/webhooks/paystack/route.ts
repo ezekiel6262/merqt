@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server'
 import crypto from 'crypto'
 import { createAdminClient } from '@/lib/supabase/admin'
 import { PREMIUM_PRICE_KOBO } from '@/lib/premium'
+import { orderIdFromReference, recordOrderPayment } from '@/lib/orderPayments'
 
 function verifySignature(rawBody: string, signature: string | null): boolean {
   const secret = process.env.PAYSTACK_SECRET_KEY ?? ''
@@ -36,6 +37,26 @@ export async function POST(req: Request) {
   const event = payload.event
   const data = payload.data
   const admin = createAdminClient()
+
+  // The client may pay and never come back to Merqt, so this is what makes
+  // sure the order is still marked as paid.
+  const orderId = event === 'charge.success' ? orderIdFromReference(data?.reference) : null
+  if (orderId) {
+    const { data: order, error } = await admin
+      .from('orders').select('id, total_amount').eq('id', orderId).eq('payment_method', 'platform').maybeSingle()
+    if (order && data.currency === 'NGN' && data.amount === Math.round(Number(order.total_amount) * 100)) {
+      // Not saved: let Paystack send it again.
+      if (!(await recordOrderPayment(admin, order.id, data.reference))) {
+        return NextResponse.json({ error: 'Not saved' }, { status: 500 })
+      }
+    } else if (error) {
+      return NextResponse.json({ error: 'Not saved' }, { status: 500 })
+    } else {
+      console.error('Paystack payment does not match an order:', data.reference)
+    }
+    return NextResponse.json({ received: true })
+  }
+
   const email: string | undefined = data?.customer?.email
 
   try {

@@ -4,6 +4,7 @@
 import { useEffect, useRef, useState } from 'react'
 import Link from 'next/link'
 import { useSupabaseClient } from '@/lib/supabase/client'
+import { setStoredActiveSellerId } from '@/lib/activeSeller'
 
 function timeAgoShort(dateStr: string) {
   const hours = Math.floor((Date.now() - new Date(dateStr).getTime()) / (60 * 60 * 1000))
@@ -12,7 +13,19 @@ function timeAgoShort(dateStr: string) {
   return `${Math.floor(hours / 24)}d ago`
 }
 
+// Sent to the business (or the admin), so they name the client.
+const ABOUT_CLIENT: Record<string, (client: string) => string> = {
+  order_new: (c) => `New order from ${c}`,
+  offer_new: (c) => `${c} made you an offer`,
+  payment_released: (c) => `${c} released your payment`,
+  order_cancelled_by_client: (c) => `${c} cancelled their order`,
+  dispute_reported: (c) => `${c} reported a problem with an order`,
+  dispute_resolved_for_business: (c) => `The problem on ${c}'s order was marked as resolved`,
+  refund_needed: (c) => `Refund needed: ${c} paid for an order that was cancelled`,
+}
+
 function messageFor(n: any): string {
+  if (ABOUT_CLIENT[n.type]) return ABOUT_CLIENT[n.type](n.actor?.name || 'A client')
   const actorName = n.actor_seller?.business_name ?? n.actor?.name ?? 'Someone'
   switch (n.type) {
     case 'follow': return `${actorName} followed you`
@@ -20,6 +33,15 @@ function messageFor(n: any): string {
     case 'comment': return `${actorName} commented on your post`
     case 'request_accepted': return `${actorName} can help with your request`
     case 'offer_accepted': return `${actorName} accepted your offer`
+    case 'offer_declined': return `${actorName} declined your offer`
+    case 'order_confirmed': return `${actorName} confirmed your order`
+    case 'order_accepted': return `${actorName} accepted your request`
+    case 'order_dispatched': return `Your order from ${actorName} is on its way`
+    case 'order_delivered': return `${actorName} marked your order as delivered. Did you get it?`
+    case 'order_completed': return `${actorName} marked your request as done. Is it finished?`
+    case 'order_cancelled': return `Your order with ${actorName} was cancelled`
+    case 'dispute_resolved': return `The problem on your order with ${actorName} was marked as resolved`
+    case 'refund_sent': return `Your refund for the order with ${actorName} has been sent`
     case 'project_confirmation_requested': return `${actorName} tagged you as a client on a project - confirm it happened`
     case 'business_match': return `${actorName} could be a good business match for you`
     default: return `${actorName} sent you an update`
@@ -28,8 +50,10 @@ function messageFor(n: any): string {
 
 function hrefFor(n: any): string {
   if (n.type === 'business_match') return '/network/business'
+  if (n.type === 'refund_needed') return '/admin/refunds'
+  if (ABOUT_CLIENT[n.type]) return '/dashboard/orders'
   if (n.post_id) return '/network'
-  if (n.request_id || n.type === 'offer_accepted') return '/activity'
+  if (n.request_id || n.order_id || n.type.startsWith('offer_')) return '/activity'
   if (n.actor_seller?.slug) return `/@${n.actor_seller.slug}`
   if (n.actor?.slug) return `/u/${n.actor.slug}`
   return '/activity'
@@ -46,7 +70,7 @@ export function NotificationBell({ userId }: { userId: string | null }) {
     if (!userId) return
     const { data } = await supabase
       .from('notifications')
-      .select('id, type, read_at, created_at, post_id, request_id, actor:users!actor_user_id(name, slug), actor_seller:sellers(business_name, slug)')
+      .select('id, type, read_at, created_at, post_id, request_id, order_id, actor:users!actor_user_id(name, slug), actor_seller:sellers(id, business_name, slug)')
       .eq('recipient_user_id', userId)
       .order('created_at', { ascending: false })
       .limit(20)
@@ -63,6 +87,15 @@ export function NotificationBell({ userId }: { userId: string | null }) {
       .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'notifications', filter: `recipient_user_id=eq.${userId}` }, () => load())
       .subscribe()
     return () => { supabase.removeChannel(channel) }
+  }, [supabase, userId])
+
+  // Phones drop the live connection in the background, so catch up on return.
+  useEffect(() => {
+    function onReturn() {
+      if (document.visibilityState === 'visible') load()
+    }
+    document.addEventListener('visibilitychange', onReturn)
+    return () => document.removeEventListener('visibilitychange', onReturn)
   }, [supabase, userId])
 
   useEffect(() => {
@@ -113,7 +146,11 @@ export function NotificationBell({ userId }: { userId: string | null }) {
               <Link
                 key={n.id}
                 href={hrefFor(n)}
-                onClick={() => setOpen(false)}
+                onClick={() => {
+                  setOpen(false)
+                  // Open the orders of the business this is about.
+                  if (hrefFor(n) === '/dashboard/orders' && n.actor_seller?.id) setStoredActiveSellerId(n.actor_seller.id)
+                }}
                 className="block px-3.5 py-2.5 text-[13px] border-t border-merqt-border first:border-t-0 hover:bg-merqt-bg"
               >
                 <p className="text-merqt-text">{messageFor(n)}</p>
