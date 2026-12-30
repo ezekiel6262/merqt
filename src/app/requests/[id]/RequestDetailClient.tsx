@@ -7,6 +7,7 @@ import { useRouter } from 'next/navigation'
 import { useUser } from '@clerk/nextjs'
 import { useSupabaseClient } from '@/lib/supabase/client'
 import { ensureUserRow } from '@/lib/ensureUser'
+import { signInUrl } from '@/lib/returnTo'
 import { resolveActiveSellerId } from '@/lib/activeSeller'
 import { urgencyClasses, urgencyLabel, respondToRequest, isRequestTerminal, cancelRequest } from '@/lib/requests'
 import { formatNaira } from '@/lib/format'
@@ -36,7 +37,7 @@ export function RequestDetailClient({ request }: { request: any }) {
   }, [user])
 
   async function respond() {
-    if (!user) { router.push('/login'); return }
+    if (!user) { router.push(signInUrl()); return }
     setResponding(true)
     try {
       const userId = await ensureUserRow(supabase, user)

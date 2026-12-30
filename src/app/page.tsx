@@ -8,6 +8,7 @@ import { useUser } from '@clerk/nextjs'
 import { useSupabaseClient } from '@/lib/supabase/client'
 import { PUBLIC_SELLER_COLUMNS } from '@/lib/sellerColumns'
 import { ensureUserRow } from '@/lib/ensureUser'
+import { signInUrl } from '@/lib/returnTo'
 import { distanceText, matchPlace, nearestPlace } from '@/lib/places'
 import { useGeolocation } from '@/lib/useGeolocation'
 import { HomeSearch } from '@/components/shared/HomeSearch'
@@ -140,7 +141,7 @@ export default function Home() {
   }, [myLocation, nearbySellerCandidates])
 
   async function toggleFollowSeller(sellerId: string) {
-    if (!user) { router.push('/login'); return }
+    if (!user) { router.push(signInUrl()); return }
     const userId = await ensureUserRow(supabase, user)
     if (followedSellerIds.has(sellerId)) {
       await supabase.from('follows').delete().eq('follower_id', userId).eq('seller_id', sellerId)
@@ -152,7 +153,7 @@ export default function Home() {
   }
 
   async function toggleFollowUser(followeeUserId: string) {
-    if (!user) { router.push('/login'); return }
+    if (!user) { router.push(signInUrl()); return }
     const userId = await ensureUserRow(supabase, user)
     if (followedUserIds.has(followeeUserId)) {
       await supabase.from('follows').delete().eq('follower_id', userId).eq('followee_user_id', followeeUserId)

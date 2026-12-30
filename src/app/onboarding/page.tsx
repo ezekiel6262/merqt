@@ -7,6 +7,7 @@ import { useUser } from '@clerk/nextjs'
 import { CldUploadWidget } from 'next-cloudinary'
 import { useSupabaseClient } from '@/lib/supabase/client'
 import { ensureUserRow } from '@/lib/ensureUser'
+import { returnPath } from '@/lib/returnTo'
 import { makeSlug } from '@/lib/slug'
 import { setStoredActiveSellerId } from '@/lib/activeSeller'
 import { getInitials } from '@/lib/format'
@@ -118,7 +119,7 @@ export default function OnboardingPage() {
         // if this fails, the user row still gets created lazily on the next page they visit
       }
     }
-    router.push('/discover')
+    router.push(returnPath() ?? '/discover')
   }
 
   async function handleSubmit() {

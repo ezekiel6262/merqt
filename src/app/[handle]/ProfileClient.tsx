@@ -7,6 +7,7 @@ import { useRouter } from 'next/navigation'
 import { useUser } from '@clerk/nextjs'
 import { useSupabaseClient } from '@/lib/supabase/client'
 import { ensureUserRow } from '@/lib/ensureUser'
+import { signInUrl } from '@/lib/returnTo'
 import { openConversation } from '@/lib/conversations'
 import { NATIONWIDE } from '@/lib/places'
 import type { PostKind } from '@/lib/businessPosts'
@@ -61,7 +62,7 @@ export function ProfileClient({
   }, [user, isSignedIn])
 
   async function toggleFollow() {
-    if (!user) { router.push('/login'); return }
+    if (!user) { router.push(signInUrl()); return }
     setFollowBusy(true)
     try {
       const userId = await ensureUserRow(supabase, user)
@@ -78,7 +79,7 @@ export function ProfileClient({
   }
 
   async function messageSeller() {
-    if (!user) { router.push('/login'); return }
+    if (!user) { router.push(signInUrl()); return }
     setMessaging(true)
     try {
       const userId = await ensureUserRow(supabase, user)

@@ -5,6 +5,7 @@ import { useEffect, useState } from 'react'
 import { useUser } from '@clerk/nextjs'
 import { useSupabaseClient } from '@/lib/supabase/client'
 import { formatNaira } from '@/lib/format'
+import { SignInLink } from '@/components/shared/SignInLink'
 import { Button } from '@/components/ui/Button'
 import { Card } from '@/components/ui/Card'
 import { StepDots } from '@/components/ui/StepDots'
@@ -12,7 +13,7 @@ import { StepDots } from '@/components/ui/StepDots'
 const STEP_LABELS = ['Details', 'Review', 'Sent']
 
 export function RequestClient({ service, seller }: { service: any; seller: any }) {
-  const { user, isSignedIn } = useUser()
+  const { user, isLoaded, isSignedIn } = useUser()
   const supabase = useSupabaseClient()
 
   const [step, setStep] = useState(0)
@@ -85,12 +86,15 @@ export function RequestClient({ service, seller }: { service: any; seller: any }
     }
   }
 
+  // Don't ask someone who just signed in to sign in while that is still loading.
+  if (!isLoaded) return <div className="min-h-screen bg-merqt-bg" />
+
   if (!isSignedIn) {
     return (
       <div className="min-h-screen bg-merqt-bg flex items-center justify-center px-4">
         <Card className="p-6 max-w-sm text-center">
           <p className="text-sm text-merqt-text-muted mb-4">Please sign in to request a service.</p>
-          <a href="/login"><Button variant="primary">Sign in</Button></a>
+          <SignInLink><Button variant="primary">Sign in</Button></SignInLink>
         </Card>
       </div>
     )

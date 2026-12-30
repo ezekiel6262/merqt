@@ -1,12 +1,12 @@
 'use client'
 /* eslint-disable @typescript-eslint/no-explicit-any */
 
-import { useState, FormEvent } from 'react'
-import { useRouter } from 'next/navigation'
+import { useEffect, useState, FormEvent } from 'react'
 import Link from 'next/link'
 import { useSignUp } from '@clerk/nextjs'
 import { AuthShell } from '@/components/shared/AuthShell'
 import { GoogleIcon } from '@/components/shared/GoogleIcon'
+import { afterSignUp, returnPath, withReturn } from '@/lib/returnTo'
 import { Button } from '@/components/ui/Button'
 import { Card } from '@/components/ui/Card'
 
@@ -16,7 +16,8 @@ function clerkErrorMessage(err: any): string {
 
 export default function RegisterPage() {
   const { isLoaded, signUp, setActive } = useSignUp()
-  const router = useRouter()
+  const [returnTo, setReturnTo] = useState<string | null>(null)
+  useEffect(() => setReturnTo(returnPath()), [])
 
   const [step, setStep] = useState<'form' | 'verify'>('form')
   const [email, setEmail] = useState('')
@@ -33,8 +34,8 @@ export default function RegisterPage() {
     try {
       await signUp.authenticateWithRedirect({
         strategy: 'oauth_google',
-        redirectUrl: '/sso-callback',
-        redirectUrlComplete: '/onboarding',
+        redirectUrl: withReturn('/sso-callback', returnTo),
+        redirectUrlComplete: afterSignUp(returnTo),
       })
     } catch (err) {
       setError(clerkErrorMessage(err))
@@ -51,7 +52,7 @@ export default function RegisterPage() {
       const result = await signUp.create({ emailAddress: email, password })
       if (result.status === 'complete') {
         await setActive({ session: result.createdSessionId })
-        router.push('/onboarding')
+        window.location.replace(afterSignUp(returnTo))
         return
       }
       await signUp.prepareEmailAddressVerification({ strategy: 'email_code' })
@@ -72,7 +73,7 @@ export default function RegisterPage() {
       const result = await signUp.attemptEmailAddressVerification({ code })
       if (result.status === 'complete') {
         await setActive({ session: result.createdSessionId })
-        router.push('/onboarding')
+        window.location.replace(afterSignUp(returnTo))
       } else {
         setError("That code didn't work. Please try again.")
       }
@@ -173,7 +174,7 @@ export default function RegisterPage() {
 
         <p className="text-center text-sm text-merqt-text-muted mt-5">
           Already on Merqt?{' '}
-          <Link href="/login" className="font-semibold text-merqt-indigo">Sign in</Link>
+          <Link href={withReturn('/login', returnTo)} className="font-semibold text-merqt-indigo">Sign in</Link>
         </p>
       </Card>
     </AuthShell>

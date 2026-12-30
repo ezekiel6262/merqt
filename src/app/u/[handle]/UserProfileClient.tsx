@@ -9,6 +9,7 @@ import { CldUploadWidget } from 'next-cloudinary'
 import { getInitials, timeAgo } from '@/lib/format'
 import { useSupabaseClient } from '@/lib/supabase/client'
 import { ensureUserRow } from '@/lib/ensureUser'
+import { signInUrl } from '@/lib/returnTo'
 import { locationLabel } from '@/lib/places'
 import { Button } from '@/components/ui/Button'
 import { Avatar } from '@/components/ui/Avatar'
@@ -194,7 +195,7 @@ export function UserProfileClient({
   }, [user, profileUser.id, profileUser.clerk_id, supabase])
 
   async function toggleFollow() {
-    if (!user) { router.push('/login'); return }
+    if (!user) { router.push(signInUrl()); return }
     setFollowLoading(true)
     try {
       const viewerId = await ensureUserRow(supabase, user)
@@ -212,7 +213,7 @@ export function UserProfileClient({
 
   async function messageUser() {
     if (!seller) return
-    if (!user) { router.push('/login'); return }
+    if (!user) { router.push(signInUrl()); return }
     setMessaging(true)
     try {
       const sellerId = seller.id

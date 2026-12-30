@@ -9,6 +9,7 @@ import { useSupabaseClient } from '@/lib/supabase/client'
 import { ProfileMenu } from './ProfileMenu'
 import { NotificationBell } from './NotificationBell'
 import { HeaderSearch } from './HeaderSearch'
+import { SignInLink } from './SignInLink'
 
 export function Navbar() {
   const pathname = usePathname()
@@ -129,7 +130,7 @@ export function Navbar() {
           </div>
         ) : (
           <div className="hidden md:flex items-center gap-2 ml-1 flex-shrink-0">
-            <Link href="/login" className="text-[13.5px] text-merqt-text-muted px-3 py-1.5">Sign in</Link>
+            <SignInLink className="text-[13.5px] text-merqt-text-muted px-3 py-1.5">Sign in</SignInLink>
             <Link href="/register"
               className="text-[13.5px] bg-merqt-indigo text-merqt-surface font-semibold px-4 py-1.5 rounded">
               Join now
@@ -194,13 +195,13 @@ export function Navbar() {
             <span className="text-[9.5px] font-semibold text-merqt-text-muted">Profile</span>
           </div>
         ) : (
-          <Link href="/login" className={tabClass('/login')}>
+          <SignInLink className={tabClass('/login')}>
             <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
               <circle cx="12" cy="8" r="3.5" />
               <path d="M4.5 20a7.5 7.5 0 0 1 15 0" />
             </svg>
             <span className="text-[9.5px] font-semibold">Sign in</span>
-          </Link>
+          </SignInLink>
         )}
       </nav>
     </header>

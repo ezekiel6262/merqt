@@ -18,6 +18,13 @@ export async function ensureUserRow(supabase: SupabaseClient, user: UserResource
       role: 'buyer',
     })
     .select('id').single()
-  if (error) throw error
+  if (error) {
+    // Two parts of a page can get here at once for someone new.
+    if (error.code === '23505') {
+      const { data: justMade } = await supabase.from('users').select('id').eq('clerk_id', user.id).single()
+      if (justMade) return justMade.id
+    }
+    throw error
+  }
   return newUser.id
 }

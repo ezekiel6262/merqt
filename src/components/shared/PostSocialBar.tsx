@@ -6,6 +6,7 @@ import { useUser } from '@clerk/nextjs'
 import { useRouter } from 'next/navigation'
 import { useSupabaseClient } from '@/lib/supabase/client'
 import { ensureUserRow } from '@/lib/ensureUser'
+import { signInUrl } from '@/lib/returnTo'
 import { Avatar } from '@/components/ui/Avatar'
 
 export function PostSocialBar({
@@ -62,7 +63,7 @@ export function PostSocialBar({
   useEffect(() => { loadCounts() }, [postId, user])
 
   async function toggleLike() {
-    if (!user) { router.push('/login'); return }
+    if (!user) { router.push(signInUrl()); return }
     if (busy) return
     setBusy(true)
     try {
@@ -82,7 +83,7 @@ export function PostSocialBar({
   }
 
   async function toggleRepost() {
-    if (!user) { router.push('/login'); return }
+    if (!user) { router.push(signInUrl()); return }
     if (reposting) return
     setReposting(true)
     try {
@@ -137,7 +138,7 @@ export function PostSocialBar({
   }
 
   async function submitComment() {
-    if (!user) { router.push('/login'); return }
+    if (!user) { router.push(signInUrl()); return }
     if (commentText.trim().length === 0) return
     setPosting(true)
     try {

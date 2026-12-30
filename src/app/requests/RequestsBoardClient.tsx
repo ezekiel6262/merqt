@@ -11,6 +11,7 @@ import { CldUploadWidget } from 'next-cloudinary'
 import { formatNaira } from '@/lib/format'
 import { useSupabaseClient } from '@/lib/supabase/client'
 import { ensureUserRow } from '@/lib/ensureUser'
+import { signInUrl } from '@/lib/returnTo'
 import { resolveActiveSellerId } from '@/lib/activeSeller'
 import { URGENCY_OPTIONS, urgencyClasses, urgencyLabel, respondToRequest } from '@/lib/requests'
 import { Button } from '@/components/ui/Button'
@@ -54,7 +55,7 @@ export function RequestsBoardClient({ initialRequests, availableNow }: { initial
   }
 
   async function postRequest() {
-    if (!user) { router.push('/login'); return }
+    if (!user) { router.push(signInUrl()); return }
     if (draftDesc.trim().length === 0) return
     setPosting(true)
     try {
@@ -76,7 +77,7 @@ export function RequestsBoardClient({ initialRequests, availableNow }: { initial
   }
 
   async function respond(request: any) {
-    if (!user) { router.push('/login'); return }
+    if (!user) { router.push(signInUrl()); return }
     setRespondingId(request.id)
     try {
       const userId = await ensureUserRow(supabase, user)

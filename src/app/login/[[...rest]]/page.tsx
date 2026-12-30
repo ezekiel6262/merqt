@@ -1,12 +1,12 @@
 'use client'
 /* eslint-disable @typescript-eslint/no-explicit-any */
 
-import { useState, FormEvent } from 'react'
-import { useRouter } from 'next/navigation'
+import { useEffect, useState, FormEvent } from 'react'
 import Link from 'next/link'
 import { useSignIn } from '@clerk/nextjs'
 import { AuthShell } from '@/components/shared/AuthShell'
 import { GoogleIcon } from '@/components/shared/GoogleIcon'
+import { afterSignIn, returnPath, withReturn } from '@/lib/returnTo'
 import { Button } from '@/components/ui/Button'
 import { Card } from '@/components/ui/Card'
 
@@ -16,7 +16,8 @@ function clerkErrorMessage(err: any): string {
 
 export default function LoginPage() {
   const { isLoaded, signIn, setActive } = useSignIn()
-  const router = useRouter()
+  const [returnTo, setReturnTo] = useState<string | null>(null)
+  useEffect(() => setReturnTo(returnPath()), [])
 
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
@@ -31,8 +32,8 @@ export default function LoginPage() {
     try {
       await signIn.authenticateWithRedirect({
         strategy: 'oauth_google',
-        redirectUrl: '/sso-callback',
-        redirectUrlComplete: '/discover',
+        redirectUrl: withReturn('/sso-callback', returnTo),
+        redirectUrlComplete: afterSignIn(returnTo),
       })
     } catch (err) {
       setError(clerkErrorMessage(err))
@@ -49,7 +50,8 @@ export default function LoginPage() {
       const result = await signIn.create({ identifier: email, password })
       if (result.status === 'complete') {
         await setActive({ session: result.createdSessionId })
-        router.push('/discover')
+        // A full load, so the page they return to knows they are signed in.
+        window.location.replace(afterSignIn(returnTo))
       } else {
         setError('Additional verification is needed. Please try again or contact support.')
       }
@@ -114,7 +116,7 @@ export default function LoginPage() {
 
         <p className="text-center text-sm text-merqt-text-muted mt-5">
           New to Merqt?{' '}
-          <Link href="/register" className="font-semibold text-merqt-indigo">Create an account</Link>
+          <Link href={withReturn('/register', returnTo)} className="font-semibold text-merqt-indigo">Create an account</Link>
         </p>
       </Card>
     </AuthShell>

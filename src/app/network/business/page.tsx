@@ -7,6 +7,7 @@ import Link from 'next/link'
 import { useUser } from '@clerk/nextjs'
 import { useSupabaseClient } from '@/lib/supabase/client'
 import { resolveActiveSellerId } from '@/lib/activeSeller'
+import { signInUrl } from '@/lib/returnTo'
 import { KIND_LABEL, PostKind, openBusinessConversation } from '@/lib/businessPosts'
 import { STATES } from '@/lib/places'
 import { matchesText } from '@/lib/trades'
@@ -16,6 +17,7 @@ import { Button } from '@/components/ui/Button'
 import { Card } from '@/components/ui/Card'
 import { Skeleton } from '@/components/ui/Skeleton'
 import { NetworkTabs } from '@/components/shared/NetworkTabs'
+import { SignInLink } from '@/components/shared/SignInLink'
 
 const POST_COLUMNS =
   'id, seller_id, kind, item, quantity, details, state, active, moderation_status, moderation_reason, created_at, seller:sellers!inner(id, user_id, business_name, slug, logo_url, category, trade, city, verified, deactivated_at)'
@@ -122,7 +124,7 @@ export default function BusinessConnectionsPage() {
   }
 
   async function contact(post: any, mine?: any) {
-    if (!user) { router.push('/login'); return }
+    if (!user) { router.push(signInUrl()); return }
     if (!userId || mySellers.length === 0) { router.push('/onboarding'); return }
     setBusyId(post.id); setError('')
     try {
@@ -189,7 +191,7 @@ export default function BusinessConnectionsPage() {
             {mySellers.length === 0 ? (
               <Card className="p-4 mb-7 flex items-center justify-between gap-3 flex-wrap">
                 <p className="text-sm">You need a business profile to post and message other businesses here.</p>
-                <Link href={user ? '/onboarding' : '/login'}><Button>{user ? 'Create one' : 'Sign in'}</Button></Link>
+                {user ? <Link href="/onboarding"><Button>Create one</Button></Link> : <SignInLink><Button>Sign in</Button></SignInLink>}
               </Card>
             ) : (
               <Card className="p-4 mb-7 space-y-3">
