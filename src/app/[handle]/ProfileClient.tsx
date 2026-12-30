@@ -194,9 +194,10 @@ export function ProfileClient({
               <Stat value={`${Math.round(seller.completion_rate)}%`} label="completed" />
             </div>
 
-            {seller.latitude != null && seller.longitude != null && (
+            {(seller.address || seller.latitude != null) && (
               <div className="border-t border-merqt-border pt-4 mt-4">
-                <LocationMap lat={seller.latitude} lng={seller.longitude} address={seller.address} />
+                <h2 className="text-sm font-semibold mb-1">Location</h2>
+                <LocationMap lat={seller.latitude} lng={seller.longitude} address={seller.address} placeId={seller.google_place_id} city={seller.city} />
               </div>
             )}
           </div>

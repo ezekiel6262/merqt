@@ -29,7 +29,7 @@ export const metadata: Metadata = {
   metadataBase: new URL('https://merqt.com'),
   title,
   description,
-  openGraph: { type: 'website', siteName: 'Merqt', title, description, images: [{ url: '/api/share-image', width: 1200, height: 630 }] },
+  openGraph: { type: 'website', siteName: 'Merqt', title, description, images: [{ url: '/api/share-image?v=2', width: 1200, height: 630 }] },
   twitter: { card: 'summary_large_image' },
 }
 

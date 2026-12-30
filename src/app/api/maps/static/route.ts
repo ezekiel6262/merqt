@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server'
+import { inNigeria } from '@/lib/businessLocation'
 
 // Proxied server-side so the Google Maps API key never reaches the client -
 // same reasoning as the moderation agent proxying Cloudinary images for
@@ -7,13 +8,13 @@ import { NextResponse } from 'next/server'
 // coordinates are already public data once the seller row itself is.
 export async function GET(req: Request) {
   const { searchParams } = new URL(req.url)
-  const lat = searchParams.get('lat')
-  const lng = searchParams.get('lng')
-  if (!lat || !lng) return NextResponse.json({ error: 'lat and lng are required' }, { status: 400 })
+  const lat = Number(searchParams.get('lat'))
+  const lng = Number(searchParams.get('lng'))
+  if (!inNigeria(lat, lng)) return NextResponse.json({ error: 'A place in Nigeria is required' }, { status: 400 })
 
   const params = new URLSearchParams({
     center: `${lat},${lng}`,
-    zoom: '15',
+    zoom: '16',
     size: '600x240',
     scale: '2',
     markers: `color:0x4338ca|${lat},${lng}`,

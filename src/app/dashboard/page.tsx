@@ -16,6 +16,7 @@ import { Card } from '@/components/ui/Card'
 import { MetricCard } from '@/components/ui/Stat'
 import { Skeleton } from '@/components/ui/Skeleton'
 import { ShareBusiness } from '@/components/shared/ShareBusiness'
+import { BusinessLocationCard } from '@/components/shared/BusinessLocationCard'
 
 export default function DashboardPage() {
   const { user } = useUser()
@@ -624,6 +625,8 @@ export default function DashboardPage() {
           <MetricCard value={products.length} label="Listings" />
           <MetricCard value={`${Math.round(seller.completion_rate)}%`} label="Completion" />
         </div>
+
+        <BusinessLocationCard key={seller.id} seller={seller} onSaved={loadData} />
 
         {(growthTip || growthTipLoading) && (
           <Card className="p-3.5 mb-5 bg-merqt-indigo-soft border-merqt-indigo">

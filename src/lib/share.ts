@@ -50,7 +50,8 @@ export function whatsappChatUrl(raw: string | null | undefined, message: string)
 // Apps keep a copy of a preview picture for a long time, so its address
 // changes whenever something shown on it does.
 function pictureVersion(b: Shareable): string {
-  const text = [b.business_name, b.trade ?? b.category, b.city, Number(b.rating ?? 0).toFixed(1), b.order_count, b.verified, b.logo_url].join('|')
+  // The leading number is the design: raise it when the picture's layout changes.
+  const text = [2, b.business_name, b.trade ?? b.category, b.city, Number(b.rating ?? 0).toFixed(1), b.order_count, b.verified, b.logo_url].join('|')
   let hash = 5381
   for (let i = 0; i < text.length; i++) hash = ((hash * 33) ^ text.charCodeAt(i)) >>> 0
   return hash.toString(36)

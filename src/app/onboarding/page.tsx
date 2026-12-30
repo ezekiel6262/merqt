@@ -16,13 +16,12 @@ import { PlaceFields, ServiceAreas } from '@/components/shared/PlaceFields'
 import { Button } from '@/components/ui/Button'
 import { Card } from '@/components/ui/Card'
 import { StepDots } from '@/components/ui/StepDots'
-import { LocationMap } from '@/components/shared/LocationMap'
+import { LocationPicker } from '@/components/shared/LocationPicker'
+import { EMPTY_LOCATION, type BusinessLocation } from '@/lib/businessLocation'
 
 const STEP_LABELS = ['Basics', 'Location', 'Details', 'Review']
 const DRAFT_KEY = 'merqt_onboarding_draft'
 
-type PlaceResult = { placeId: string; name: string; address: string; lat: number | null; lng: number | null; types: string[] }
-type PlaceMeta = { placeId: string; lat: number | null; lng: number | null; hours: string[] | null }
 type Draft = {
   step: number
   businessName: string
@@ -32,7 +31,7 @@ type Draft = {
   state: string
   area: string
   serviceAreas: string[]
-  address: string
+  location: BusinessLocation
   phone: string
   noPhysicalOffice: boolean
   bio: string
@@ -56,66 +55,13 @@ export default function OnboardingPage() {
   const [area, setArea] = useState('')
   const [serviceAreas, setServiceAreas] = useState<string[]>([])
   const city = state && placeLabel({ state, area: area.trim() || undefined })
-  const [address, setAddress] = useState('')
+  const [location, setLocation] = useState<BusinessLocation>(EMPTY_LOCATION)
   const [phone, setPhone] = useState('')
   const [noPhysicalOffice, setNoPhysicalOffice] = useState(false)
   const [bio, setBio] = useState('')
   const [whatsapp, setWhatsapp] = useState('')
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState('')
-
-  const [searching, setSearching] = useState(false)
-  const [placeResults, setPlaceResults] = useState<PlaceResult[]>([])
-  const [searched, setSearched] = useState(false)
-  const [selectedPlace, setSelectedPlace] = useState<PlaceResult | null>(null)
-  const [verifying, setVerifying] = useState(false)
-  const [placeMeta, setPlaceMeta] = useState<PlaceMeta | null>(null)
-  const [verification, setVerification] = useState<{ categoryMatch: boolean; matchedCategory: string; reasoning: string } | null>(null)
-
-  async function searchPlaces() {
-    setSearching(true)
-    setSearched(false)
-    setSelectedPlace(null)
-    setPlaceMeta(null)
-    setVerification(null)
-    try {
-      const res = await fetch('/api/agents/onboarding/search-places', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ businessName, city }),
-      })
-      const data = await res.json()
-      setPlaceResults(data.results ?? [])
-    } catch {
-      setPlaceResults([])
-    } finally {
-      setSearching(false)
-      setSearched(true)
-    }
-  }
-
-  async function confirmSelectedPlace() {
-    if (!selectedPlace) return
-    setVerifying(true)
-    try {
-      const res = await fetch('/api/agents/onboarding/verify-place', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ placeId: selectedPlace.placeId, businessName, category: trade ?? category, city }),
-      })
-      const data = await res.json()
-      if (data.place) {
-        setAddress(data.place.address ?? '')
-        setPhone(data.place.phone ?? '')
-        setPlaceMeta({ placeId: data.place.placeId, lat: data.place.lat, lng: data.place.lng, hours: data.place.hours })
-        setVerification(data.verification)
-        setPlaceResults([])
-        setSelectedPlace(null)
-      }
-    } finally {
-      setVerifying(false)
-    }
-  }
 
   useEffect(() => {
     try {
@@ -129,7 +75,7 @@ export default function OnboardingPage() {
       if (draft.state) setState(draft.state)
       if (draft.area) setArea(draft.area)
       if (Array.isArray(draft.serviceAreas)) setServiceAreas(draft.serviceAreas)
-      if (draft.address) setAddress(draft.address)
+      if (draft.location) setLocation({ ...EMPTY_LOCATION, ...draft.location })
       if (draft.phone) setPhone(draft.phone)
       if (draft.noPhysicalOffice) setNoPhysicalOffice(draft.noPhysicalOffice)
       if (draft.bio) setBio(draft.bio)
@@ -142,13 +88,13 @@ export default function OnboardingPage() {
   }, [])
 
   useEffect(() => {
-    const draft: Draft = { step, businessName, logoUrl, category, trade, state, area, serviceAreas, address, phone, noPhysicalOffice, bio, whatsapp }
+    const draft: Draft = { step, businessName, logoUrl, category, trade, state, area, serviceAreas, location, phone, noPhysicalOffice, bio, whatsapp }
     try {
       localStorage.setItem(DRAFT_KEY, JSON.stringify(draft))
     } catch {
       // storage unavailable (private browsing etc.) - progress just won't survive a refresh
     }
-  }, [step, businessName, logoUrl, category, trade, state, area, serviceAreas, address, phone, noPhysicalOffice, bio, whatsapp])
+  }, [step, businessName, logoUrl, category, trade, state, area, serviceAreas, location, phone, noPhysicalOffice, bio, whatsapp])
 
   useEffect(() => {
     async function checkLimit() {
@@ -183,6 +129,7 @@ export default function OnboardingPage() {
     try {
       const userId = await ensureUserRow(supabase, user)
 
+      const where = noPhysicalOffice ? null : location
       const { data: created, error: sellerErr } = await supabase.from('sellers').insert({
         user_id: userId,
         business_name: businessName,
@@ -196,25 +143,22 @@ export default function OnboardingPage() {
         area: area.trim() || null,
         service_areas: serviceAreas,
         whatsapp: whatsapp || null,
-        address: noPhysicalOffice ? null : address || null,
+        address: where?.address.trim() || null,
+        latitude: where?.lat ?? null,
+        longitude: where?.lng ?? null,
         phone: phone || null,
-        ...(placeMeta && {
-          latitude: placeMeta.lat,
-          longitude: placeMeta.lng,
-          hours: placeMeta.hours,
-        }),
       }).select('id').single()
       if (sellerErr) throw sellerErr
 
-      if (placeMeta) {
+      if (where?.placeId) {
         try {
-          await fetch('/api/agents/onboarding/attach-place', {
+          await fetch('/api/businesses/location', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ sellerId: created.id, placeId: placeMeta.placeId }),
+            body: JSON.stringify({ sellerId: created.id, ...where }),
           })
         } catch {
-          // The business is saved either way - only the Maps badge is missing.
+          // The business and its pin are saved either way - only the Maps badge is missing.
         }
       }
 
@@ -347,13 +291,7 @@ export default function OnboardingPage() {
                   checked={noPhysicalOffice}
                   onChange={(e) => {
                     setNoPhysicalOffice(e.target.checked)
-                    if (e.target.checked) {
-                      setAddress('')
-                      setPlaceMeta(null)
-                      setVerification(null)
-                      setPlaceResults([])
-                      setSelectedPlace(null)
-                    }
+                    if (e.target.checked) setLocation(EMPTY_LOCATION)
                   }}
                 />
                 I have no physical office (I work remotely / from home)
@@ -362,96 +300,10 @@ export default function OnboardingPage() {
 
             {!noPhysicalOffice && (
               <div className="border-t border-merqt-border pt-4">
-                <label className="block text-sm font-semibold mb-1">
-                  Find your business on Google Maps <span className="font-normal text-merqt-text-muted">(optional)</span>
-                </label>
-                <p className="text-xs text-merqt-text-muted mb-2">
-                  Can&apos;t find your business? No problem - just fill in the address below yourself.
+                <p className="text-sm text-merqt-text-muted mb-3">
+                  Have an office, shop or workshop? Add it so customers can get directions. You can also do this later.
                 </p>
-                <button
-                  type="button"
-                  onClick={searchPlaces}
-                  disabled={businessName.length < 3 || city === '' || searching}
-                  className={`w-full py-2 rounded border-2 font-semibold text-sm ${
-                    businessName.length >= 3 && city !== '' && !searching
-                      ? 'border-merqt-indigo text-merqt-indigo'
-                      : 'border-merqt-border text-merqt-text-muted cursor-not-allowed'
-                  }`}
-                >
-                  {searching ? 'Searching...' : 'Search Google Maps'}
-                </button>
-
-                {searched && placeResults.length === 0 && !placeMeta && (
-                  <p className="text-xs text-merqt-text-muted mt-2">No matching listing found - no problem, just continue below.</p>
-                )}
-
-                {placeResults.length > 0 && !selectedPlace && (
-                  <div className="mt-2 space-y-2">
-                    {placeResults.map((p) => (
-                      <button
-                        key={p.placeId}
-                        type="button"
-                        onClick={() => setSelectedPlace(p)}
-                        className="w-full text-left border border-merqt-border rounded p-2 text-sm hover:border-merqt-indigo"
-                      >
-                        <p className="font-semibold">{p.name}</p>
-                        <p className="text-xs text-merqt-text-muted">{p.address}</p>
-                      </button>
-                    ))}
-                  </div>
-                )}
-
-                {selectedPlace && (
-                  <div className="mt-2 border border-merqt-border rounded p-3 space-y-2">
-                    <p className="text-sm font-semibold">Is this your business?</p>
-                    <p className="text-sm">{selectedPlace.name}</p>
-                    <p className="text-xs text-merqt-text-muted">{selectedPlace.address}</p>
-                    <div className="flex gap-2 pt-1">
-                      <Button variant="ghost" size="sm" className="flex-1" disabled={verifying} onClick={() => setSelectedPlace(null)}>
-                        Choose a different one
-                      </Button>
-                      <Button variant="primary" size="sm" className="flex-1" disabled={verifying} onClick={confirmSelectedPlace}>
-                        {verifying ? 'Checking...' : 'Yes, this is correct'}
-                      </Button>
-                    </div>
-                  </div>
-                )}
-
-                {placeMeta && verification && (
-                  <div className="mt-2 border border-merqt-indigo rounded p-3 space-y-1">
-                    <p className={`text-xs ${verification.categoryMatch ? 'text-merqt-text-muted' : 'text-merqt-ochre-dark'}`}>
-                      {verification.reasoning}
-                    </p>
-                    {placeMeta.hours && (
-                      <p className="text-xs text-merqt-text-muted">{placeMeta.hours.join(' · ')}</p>
-                    )}
-                    {placeMeta.lat != null && placeMeta.lng != null && (
-                      <LocationMap lat={placeMeta.lat} lng={placeMeta.lng} address={address} />
-                    )}
-                    <p className="text-xs text-merqt-text-muted">Address and phone below have been filled in - you can still edit them.</p>
-                    <button
-                      type="button"
-                      onClick={() => { setPlaceMeta(null); setVerification(null); setSearched(false) }}
-                      className="text-xs text-merqt-indigo font-semibold"
-                    >
-                      Search again
-                    </button>
-                  </div>
-                )}
-              </div>
-            )}
-
-            {!noPhysicalOffice && (
-              <div>
-                <label className="block text-sm font-semibold mb-1">
-                  Address <span className="font-normal text-merqt-text-muted">(optional)</span>
-                </label>
-                <input
-                  className="w-full border border-merqt-border rounded px-3 py-2 text-sm outline-none focus:border-merqt-indigo"
-                  value={address}
-                  onChange={(e) => setAddress(e.target.value)}
-                  placeholder="e.g. 12 Adeola Odeku St, Victoria Island"
-                />
+                <LocationPicker value={location} onChange={setLocation} near={city} suggestion={businessName} />
               </div>
             )}
 
@@ -530,7 +382,7 @@ export default function OnboardingPage() {
               <div className="flex justify-between">
                 <span className="text-merqt-text-muted">Address</span>
                 <span className="max-w-[260px] text-right">
-                  {noPhysicalOffice ? 'No physical office' : address || 'Not provided'}
+                  {noPhysicalOffice ? 'No physical office' : location.address || (location.lat != null ? 'Pinned on the map' : 'Not provided')}
                 </span>
               </div>
               <div className="flex justify-between">

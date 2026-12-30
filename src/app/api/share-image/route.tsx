@@ -34,7 +34,7 @@ async function loadLogo(url: string | null): Promise<string | null> {
   const match = url?.match(/^https:\/\/res\.cloudinary\.com\/([\w-]+)\/image\/upload\/([\w\-./%]+)$/)
   if (!match) return null
   try {
-    const res = await fetch(`https://res.cloudinary.com/${match[1]}/image/upload/c_fill,w_260,h_260,f_jpg,q_80/${match[2]}`, {
+    const res = await fetch(`https://res.cloudinary.com/${match[1]}/image/upload/c_fill,w_200,h_200,f_jpg,q_80/${match[2]}`, {
       signal: AbortSignal.timeout(3000), redirect: 'error', cache: 'no-store',
     })
     if (!res.ok || res.headers.get('content-type') !== 'image/jpeg') return null
@@ -54,24 +54,25 @@ function Star() {
   )
 }
 
+// WhatsApp often crops the picture to a square, so everything stays inside the
+// middle 600 pixels.
 function Frame({ children }: { children: React.ReactNode }) {
   return (
-    <div style={{ width: '100%', height: '100%', display: 'flex', flexDirection: 'column', background: '#fbf4ec', fontFamily: SANS, color: INK }}>
-      <div style={{ display: 'flex', flexGrow: 1, alignItems: 'center', padding: '0 80px' }}>{children}</div>
-      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', height: 104, padding: '0 80px', background: INDIGO, color: '#fffdfb' }}>
-        <div style={{ display: 'flex', fontFamily: SERIF, fontSize: 44 }}>merqt</div>
-        <div style={{ display: 'flex', fontSize: 28 }}>Where independent businesses get found</div>
-      </div>
+    <div style={{ width: '100%', height: '100%', display: 'flex', flexDirection: 'column', alignItems: 'center', background: '#fbf4ec', fontFamily: SANS, color: INK }}>
+      <div style={{ display: 'flex', flexDirection: 'column', flexGrow: 1, alignItems: 'center', justifyContent: 'center', width: 590, textAlign: 'center' }}>{children}</div>
+      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', width: '100%', height: 88, background: INDIGO, color: '#fffdfb', fontFamily: SERIF, fontSize: 46 }}>merqt</div>
     </div>
   )
 }
 
+const CENTRED = { display: 'flex', justifyContent: 'center', textAlign: 'center' } as const
+
 export async function GET(req: Request) {
   const slug = new URL(req.url).searchParams.get('business')?.slice(0, 100)
   let content = (
-    <div style={{ display: 'flex', flexDirection: 'column' }}>
-      <div style={{ display: 'flex', fontFamily: SERIF, fontSize: 84, lineHeight: 1.1, color: INDIGO }}>Find independent businesses near you</div>
-      <div style={{ display: 'flex', fontSize: 36, color: MUTED, marginTop: 24 }}>Plumbers, chefs, cleaners, food sellers and more across Nigeria</div>
+    <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center' }}>
+      <div style={{ ...CENTRED, fontFamily: SERIF, fontSize: 72, lineHeight: 1.1, color: INDIGO }}>Find independent businesses near you</div>
+      <div style={{ ...CENTRED, fontSize: 34, color: MUTED, marginTop: 24 }}>Plumbers, chefs, cleaners, food sellers and more</div>
     </div>
   )
 
@@ -83,30 +84,30 @@ export async function GET(req: Request) {
     if (!b || b.is_personal_shim || b.deactivated_at) return new Response('Not found', { status: 404 })
 
     const logo = await loadLogo(b.logo_url)
-    const name = shorten(b.business_name.trim(), 48)
+    const name = shorten(b.business_name.trim(), 44)
     const rating = Number(b.rating ?? 0)
+    // Long names wrap, so they get smaller type and a smaller picture.
+    const photo = name.length > 26 ? 150 : 200
     content = (
-      <div style={{ display: 'flex', alignItems: 'center', width: '100%' }}>
+      <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center' }}>
         {logo ? (
           // eslint-disable-next-line @next/next/no-img-element, jsx-a11y/alt-text
-          <img src={logo} width={260} height={260} style={{ borderRadius: 24, border: '2px solid #d6cbbf', flexShrink: 0 }} />
+          <img src={logo} width={photo} height={photo} style={{ borderRadius: 24, border: '2px solid #d6cbbf' }} />
         ) : (
-          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', width: 260, height: 260, flexShrink: 0, borderRadius: 24, background: '#dbe5fa', color: INDIGO, fontFamily: SERIF, fontSize: 120 }}>
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', width: photo, height: photo, borderRadius: 24, background: '#dbe5fa', color: INDIGO, fontFamily: SERIF, fontSize: photo * 0.44 }}>
             {getInitials(name)}
           </div>
         )}
-        <div style={{ display: 'flex', flexDirection: 'column', flexGrow: 1, flexShrink: 1, flexBasis: 0, marginLeft: 56 }}>
-          <div style={{ display: 'flex', fontFamily: SERIF, fontSize: name.length > 26 ? 60 : 76, lineHeight: 1.1 }}>{name}</div>
-          {(b.trade ?? b.category) && <div style={{ display: 'flex', fontSize: 38, marginTop: 20 }}>{b.trade ?? b.category}</div>}
-          {b.city && <div style={{ display: 'flex', fontSize: 34, color: MUTED, marginTop: 6 }}>{shorten(b.city, 44)}</div>}
-          {(rating > 0 || b.verified) && (
-            <div style={{ display: 'flex', alignItems: 'center', fontSize: 32, marginTop: 24 }}>
-              {rating > 0 && <Star />}
-              {rating > 0 && <div style={{ display: 'flex', margin: '0 28px 0 10px' }}>{rating.toFixed(1)}</div>}
-              {b.verified && <div style={{ display: 'flex', background: '#d3ecd9', color: '#17492b', padding: '6px 18px', borderRadius: 8 }}>Verified</div>}
-            </div>
-          )}
-        </div>
+        <div style={{ ...CENTRED, fontFamily: SERIF, fontSize: name.length > 26 ? 42 : name.length > 16 ? 52 : 68, lineHeight: 1.1, marginTop: 24 }}>{name}</div>
+        {(b.trade ?? b.category) && <div style={{ ...CENTRED, fontSize: 38, marginTop: 12 }}>{b.trade ?? b.category}</div>}
+        {b.city && <div style={{ ...CENTRED, fontSize: 34, color: MUTED, marginTop: 2 }}>{shorten(b.city, 32)}</div>}
+        {(rating > 0 || b.verified) && (
+          <div style={{ display: 'flex', alignItems: 'center', fontSize: 30, marginTop: 12 }}>
+            {rating > 0 && <Star />}
+            {rating > 0 && <div style={{ display: 'flex', margin: b.verified ? '0 24px 0 10px' : '0 0 0 10px' }}>{rating.toFixed(1)}</div>}
+            {b.verified && <div style={{ display: 'flex', background: '#d3ecd9', color: '#17492b', padding: '4px 16px', borderRadius: 8 }}>Verified</div>}
+          </div>
+        )}
       </div>
     )
   }
