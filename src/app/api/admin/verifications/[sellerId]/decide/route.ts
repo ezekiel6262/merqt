@@ -7,7 +7,7 @@ export async function POST(req: Request, { params }: { params: { sellerId: strin
     return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
   }
 
-  const { decision, reason } = await req.json()
+  const { decision, reason, registered } = await req.json()
   if (decision !== 'approve' && decision !== 'reject') {
     return NextResponse.json({ error: 'decision must be "approve" or "reject"' }, { status: 400 })
   }
@@ -16,7 +16,7 @@ export async function POST(req: Request, { params }: { params: { sellerId: strin
 
   const updates =
     decision === 'approve'
-      ? { verified: true, identity_status: 'approved' as const }
+      ? { verified: true, identity_status: 'approved' as const, licensed: registered === true }
       : { verified: false, identity_status: 'rejected' as const }
 
   const { error } = await admin.from('sellers').update(updates).eq('id', params.sellerId)

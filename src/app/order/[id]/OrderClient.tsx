@@ -153,10 +153,6 @@ export function OrderClient({
         .single()
       if (oErr) throw oErr
 
-      if (offer) {
-        await supabase.from('offers').update({ resulting_order_id: newOrder.id }).eq('id', offer.id)
-      }
-
       if (payment === 'platform') {
         const res = await fetch('/api/payments/paystack/initialize', {
           method: 'POST',

@@ -11,13 +11,13 @@ export function VerificationQueueClient({ initialSubmissions }: { initialSubmiss
   const [rejectDrafts, setRejectDrafts] = useState<Record<string, string>>({})
   const [rejectingId, setRejectingId] = useState<string | null>(null)
 
-  async function decide(sellerId: string, decision: 'approve' | 'reject', reason?: string) {
+  async function decide(sellerId: string, decision: 'approve' | 'reject', extra: { reason?: string; registered?: boolean } = {}) {
     setBusyId(sellerId)
     try {
       await fetch(`/api/admin/verifications/${sellerId}/decide`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ decision, reason }),
+        body: JSON.stringify({ decision, ...extra }),
       })
       setSubmissions((prev) => prev.filter((s) => s.id !== sellerId))
       setRejectingId(null)
@@ -80,16 +80,19 @@ export function VerificationQueueClient({ initialSubmissions }: { initialSubmiss
                       variant="danger"
                       className="flex-1"
                       disabled={busyId === s.id || !rejectDrafts[s.id]?.trim()}
-                      onClick={() => decide(s.id, 'reject', rejectDrafts[s.id])}
+                      onClick={() => decide(s.id, 'reject', { reason: rejectDrafts[s.id] })}
                     >
                       Confirm reject
                     </Button>
                   </div>
                 </div>
               ) : (
-                <div className="flex gap-2">
+                <div className="flex gap-2 flex-wrap">
                   <Button variant="primary" className="flex-1" disabled={busyId === s.id} onClick={() => decide(s.id, 'approve')}>
-                    Approve
+                    Approve personal ID
+                  </Button>
+                  <Button variant="primary" className="flex-1" disabled={busyId === s.id} onClick={() => decide(s.id, 'approve', { registered: true })}>
+                    Approve CAC document
                   </Button>
                   <Button variant="ghost" className="flex-1" disabled={busyId === s.id} onClick={() => setRejectingId(s.id)}>
                     Reject

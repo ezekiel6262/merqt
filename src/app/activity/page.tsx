@@ -45,6 +45,7 @@ function ActivityInner() {
   const [loading, setLoading] = useState(true)
   const [confirmingCancelRequestId, setConfirmingCancelRequestId] = useState<string | null>(null)
   const [cancellingRequestId, setCancellingRequestId] = useState<string | null>(null)
+  const [orderError, setOrderError] = useState<{ id: string; message: string } | null>(null)
   const [reviewing, setReviewing] = useState<string | null>(null)
   const [rating, setRating] = useState(5)
   const [body, setBody] = useState('')
@@ -217,14 +218,29 @@ function ActivityInner() {
     }
   }
 
+  async function confirmReceived(order: any) {
+    setReleasingId(order.id)
+    setOrderError(null)
+    try {
+      const { error } = await supabase
+        .from('orders').update({ confirmed_at: new Date().toISOString() }).eq('id', order.id)
+      if (error) setOrderError({ id: order.id, message: error.message })
+      else loadActivity()
+    } finally {
+      setReleasingId(null)
+    }
+  }
+
   async function releasePayment(order: any) {
     setReleasingId(order.id)
+    setOrderError(null)
     try {
-      await supabase
+      const { error } = await supabase
         .from('orders')
         .update({ payment_status: 'released', released_at: new Date().toISOString() })
         .eq('id', order.id)
-      loadActivity()
+      if (error) setOrderError({ id: order.id, message: error.message })
+      else loadActivity()
     } finally {
       setReleasingId(null)
     }
@@ -441,6 +457,18 @@ function ActivityInner() {
                         </Button>
                       </div>
                     )}
+
+                    {isDelivered && o.payment_status !== 'paid' && !o.confirmed_at && o.dispute_status !== 'reported' && (
+                      <div className="bg-merqt-indigo-soft rounded p-2.5 mt-2 mb-2">
+                        <p className="text-xs text-merqt-indigo-dark mb-2">
+                          {o.seller?.business_name} marked this as {o.status}. Did you get what you ordered?
+                        </p>
+                        <Button variant="primary" className="w-full" disabled={releasingId === o.id} onClick={() => confirmReceived(o)}>
+                          {releasingId === o.id ? 'Confirming...' : 'Yes, I got it'}
+                        </Button>
+                      </div>
+                    )}
+                    {orderError?.id === o.id && <p className="text-xs text-merqt-ochre-dark mt-1">{orderError?.message}</p>}
 
                     {isDelivered && o.payment_status === 'released' && (
                       <p className="text-[11.5px] text-merqt-success-dark mt-1 mb-1">Payment released to the business.</p>

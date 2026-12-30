@@ -27,7 +27,7 @@ export function computeTrustBadges(seller: any, extra?: ExtendedBadgeSignals): T
     badges.push({ key: 'identity', label: 'Identity verified', tone: 'success' })
   }
   if (seller.google_place_id) {
-    badges.push({ key: 'location', label: 'Location verified', tone: 'success' })
+    badges.push({ key: 'location', label: 'On Google Maps', tone: 'indigo' })
   }
   if (extra?.visited) {
     badges.push({ key: 'visited', label: 'Visited', tone: 'indigo' })
@@ -44,7 +44,7 @@ export function computeTrustBadges(seller: any, extra?: ExtendedBadgeSignals): T
     badges.push({ key: 'fastResponder', label: 'Fast responder', tone: 'indigo' })
   }
   if (seller.licensed) {
-    badges.push({ key: 'licensed', label: 'Licensed', tone: 'success' })
+    badges.push({ key: 'licensed', label: 'Registered business', tone: 'success' })
   }
   if (extra && extra.repeatBuyerCount >= REPEAT_BUYER_THRESHOLD) {
     badges.push({ key: 'repeatBuyers', label: 'Repeat buyers', tone: 'ochre' })

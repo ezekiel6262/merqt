@@ -217,55 +217,33 @@ export default function DashboardPage() {
     setStatusMessage('')
     setError('')
 
-    let moderationStatus = 'flagged'
-    let moderationReason = ''
     try {
-      const modRes = await fetch('/api/agents/moderation/check', {
+      const res = await fetch('/api/agents/moderation/check', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ name, description, category: seller.category, images }),
+        body: JSON.stringify({ sellerId: seller.id, name, description, price, type, negotiable, images }),
       })
-      const modData = await modRes.json()
-
-      if (modRes.status === 422 && modData.rejected) {
-        // Photo/text mismatch - a fixable problem, so nothing is saved and the
-        // seller can just swap the photo/text and resubmit right away.
-        setError(modData.reason)
-        setSaving(false)
+      const data = await res.json()
+      if (!res.ok) {
+        // 422 is a photo/text mismatch: nothing was saved, so it can be fixed
+        // and resubmitted right away.
+        setError(data.reason ?? data.error ?? 'Something went wrong')
         return
       }
 
-      if (modData.verdict) {
-        moderationStatus = modData.verdict
-        moderationReason = modData.reason ?? ''
-      }
-    } catch {
-      // moderationStatus stays 'flagged' - fail closed
-    }
-
-    const { error: insertError } = await supabase.from('products').insert({
-      seller_id: seller.id,
-      name,
-      price: parseFloat(price),
-      description: description || null,
-      type,
-      negotiable,
-      images,
-      moderation_status: moderationStatus,
-      moderation_reason: moderationReason || null,
-    })
-
-    if (!insertError) {
       setName(''); setPrice(''); setDescription(''); setType('physical'); setNegotiable(false); setImages([])
       setShowForm(false)
       setStatusMessage(
-        moderationStatus === 'flagged'
-          ? `Your listing was added and is under review before it appears publicly. Reason: ${moderationReason}`
+        data.verdict === 'flagged'
+          ? `Your listing was added and is under review before it appears publicly. Reason: ${data.reason}`
           : 'Your listing is live.'
       )
       loadData()
+    } catch {
+      setError('Could not reach Merqt. Check your connection and try again.')
+    } finally {
+      setSaving(false)
     }
-    setSaving(false)
   }
 
   function chooseIdentityFile(file: File | null) {
@@ -695,21 +673,6 @@ export default function DashboardPage() {
         </Card>
 
         <Card className="p-3.5 mb-5">
-          <label className="flex items-center gap-2 text-sm">
-            <input
-              type="checkbox"
-              checked={!!seller.licensed}
-              onChange={async (e) => {
-                const licensed = e.target.checked
-                updateActiveSellerLocal({ licensed })
-                await supabase.from('sellers').update({ licensed }).eq('id', seller.id)
-              }}
-            />
-            My business is licensed/registered <span className="text-merqt-text-muted">(shows a Licensed trust badge on your profile)</span>
-          </label>
-        </Card>
-
-        <Card className="p-3.5 mb-5">
           <div className="text-sm font-semibold mb-1">Identity verification</div>
           {seller.verified ? (
             <p className="text-sm text-merqt-success-dark">✓ Verified</p>
@@ -718,7 +681,7 @@ export default function DashboardPage() {
           ) : (
             <>
               <p className="text-xs text-merqt-text-muted mb-2.5">
-                Upload a government ID or business registration (CAC) document. A person reviews it before your profile shows as verified.
+                Upload a government ID or business registration (CAC) document. A person reviews it before your profile shows as verified. A CAC document also earns you a Registered business badge.
               </p>
               {seller.identity_status === 'rejected' && identityReasons[seller.id] && (
                 <p className="text-xs text-merqt-ochre-dark mb-2.5">{identityReasons[seller.id]}</p>

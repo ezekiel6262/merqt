@@ -169,7 +169,7 @@ export default function OnboardingPage() {
     try {
       const userId = await ensureUserRow(supabase, user)
 
-      const { error: sellerErr } = await supabase.from('sellers').insert({
+      const { data: created, error: sellerErr } = await supabase.from('sellers').insert({
         user_id: userId,
         business_name: businessName,
         logo_url: logoUrl || null,
@@ -183,11 +183,22 @@ export default function OnboardingPage() {
         ...(placeMeta && {
           latitude: placeMeta.lat,
           longitude: placeMeta.lng,
-          google_place_id: placeMeta.placeId,
           hours: placeMeta.hours,
         }),
-      })
+      }).select('id').single()
       if (sellerErr) throw sellerErr
+
+      if (placeMeta) {
+        try {
+          await fetch('/api/agents/onboarding/attach-place', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ sellerId: created.id, placeId: placeMeta.placeId }),
+          })
+        } catch {
+          // The business is saved either way - only the Maps badge is missing.
+        }
+      }
 
       await supabase.from('users').update({ role: 'seller' }).eq('id', userId)
 
@@ -200,7 +211,7 @@ export default function OnboardingPage() {
       router.push('/dashboard')
     } catch (err) {
       console.error('Onboarding error:', err)
-      setError(err instanceof Error ? err.message : JSON.stringify(err))
+      setError((err as { message?: string })?.message ?? 'Something went wrong')
     } finally {
       setLoading(false)
     }

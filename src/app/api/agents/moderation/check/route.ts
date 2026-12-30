@@ -2,8 +2,11 @@ import { NextResponse } from 'next/server'
 import { auth } from '@clerk/nextjs/server'
 import { GoogleGenAI, Type } from '@google/genai'
 import { logAgentAction } from '@/lib/agents/logAgentAction'
+import { createAdminClient } from '@/lib/supabase/admin'
 
 async function imageUrlToPart(url: string) {
+  // Links come from the browser, so only fetch from where Merqt uploads.
+  if (!url.startsWith('https://res.cloudinary.com/')) return null
   try {
     const res = await fetch(url)
     if (!res.ok) return null
@@ -16,12 +19,32 @@ async function imageUrlToPart(url: string) {
   }
 }
 
+// Checks a new listing and creates it in one step, so the result can't be
+// skipped or changed on the way to the database.
 export async function POST(req: Request) {
   const { userId } = auth()
   if (!userId) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
 
-  const { name, description, category, images } = await req.json()
-  if (!name) return NextResponse.json({ error: 'name is required' }, { status: 400 })
+  const body = await req.json()
+  const name = typeof body.name === 'string' ? body.name.trim() : ''
+  const description = typeof body.description === 'string' ? body.description.trim() : ''
+  const images: string[] = (Array.isArray(body.images) ? body.images : []).filter((i: unknown) => typeof i === 'string')
+  const price = Number(body.price)
+  if (!name) return NextResponse.json({ error: 'Give your listing a name' }, { status: 400 })
+  if (body.price === null || body.price === '' || !Number.isFinite(price) || price < 0) {
+    return NextResponse.json({ error: 'Enter a valid price' }, { status: 400 })
+  }
+  if (body.type !== 'physical' && body.type !== 'service') {
+    return NextResponse.json({ error: 'Choose a product or a service' }, { status: 400 })
+  }
+
+  const admin = createAdminClient()
+  const { data: userRow } = await admin.from('users').select('id').eq('clerk_id', userId).single()
+  if (!userRow) return NextResponse.json({ error: 'Not found' }, { status: 404 })
+  const { data: seller } = await admin
+    .from('sellers').select('id, category').eq('id', body.sellerId).eq('user_id', userRow.id).single()
+  if (!seller) return NextResponse.json({ error: 'Not found' }, { status: 404 })
+  const category = seller.category
 
   let parsed: {
     verdict: 'approved' | 'flagged'
@@ -43,7 +66,7 @@ export async function POST(req: Request) {
 
   try {
     const imageParts = (
-      await Promise.all((Array.isArray(images) ? images : []).slice(0, 6).map(imageUrlToPart))
+      await Promise.all(images.slice(0, 6).map(imageUrlToPart))
     ).filter((p): p is { inlineData: { mimeType: string; data: string } } => p !== null)
 
     const ai = new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY! })
@@ -111,7 +134,7 @@ Respond with:
     entityType: 'clerk_user',
     entityId: userId,
     actionType: 'listing_check',
-    input: { name, description, category, imageUrls: images ?? [] },
+    input: { name, description, category, imageUrls: images },
     output: {
       verdict: parsed.verdict,
       reason: parsed.reason,
@@ -126,5 +149,21 @@ Respond with:
     return NextResponse.json({ rejected: true, reason: parsed.mismatchReason }, { status: 422 })
   }
 
-  return NextResponse.json(parsed)
+  const { error: insertError } = await admin.from('products').insert({
+    seller_id: seller.id,
+    name,
+    price,
+    description: description || null,
+    type: body.type,
+    negotiable: body.negotiable === true,
+    images,
+    moderation_status: parsed.verdict,
+    moderation_reason: parsed.verdict === 'approved' ? null : parsed.reason || 'Flagged for a closer look.',
+  })
+  if (insertError) {
+    console.error('Could not save listing:', insertError)
+    return NextResponse.json({ error: 'Could not save your listing. Please try again.' }, { status: 500 })
+  }
+
+  return NextResponse.json({ verdict: parsed.verdict, reason: parsed.reason })
 }
