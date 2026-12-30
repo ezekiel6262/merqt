@@ -15,6 +15,7 @@ import { Button } from '@/components/ui/Button'
 import { Card } from '@/components/ui/Card'
 import { MetricCard } from '@/components/ui/Stat'
 import { Skeleton } from '@/components/ui/Skeleton'
+import { ShareBusiness } from '@/components/shared/ShareBusiness'
 
 export default function DashboardPage() {
   const { user } = useUser()
@@ -55,6 +56,7 @@ export default function DashboardPage() {
   const [bizError, setBizError] = useState('')
   const [bizSaved, setBizSaved] = useState(false)
   const [editingBiz, setEditingBiz] = useState(false)
+  const [justCreated, setJustCreated] = useState(false)
   const [showEditConsent, setShowEditConsent] = useState(false)
 
   const [deactivating, setDeactivating] = useState(false)
@@ -190,6 +192,10 @@ export default function DashboardPage() {
   }
 
   useEffect(() => { loadData() }, [user])
+
+  useEffect(() => {
+    if (new URLSearchParams(window.location.search).has('new')) setJustCreated(true)
+  }, [])
 
   useEffect(() => {
     async function loadGrowthTip() {
@@ -430,6 +436,18 @@ export default function DashboardPage() {
           </div>
           <Link href="/dashboard/orders"><Button variant="primary">Orders and requests</Button></Link>
         </div>
+
+        {seller.slug && !seller.deactivated_at && (
+          <Card className={`p-3.5 mb-5 ${justCreated ? 'border-merqt-success' : ''}`}>
+            <h2 className="text-sm font-semibold mb-1">
+              {justCreated ? `${seller.business_name} is on Merqt` : 'Bring your customers here'}
+            </h2>
+            <p className="text-[13px] text-merqt-text-muted mb-3">
+              Send your page to customers on WhatsApp so they can see what you offer, order and leave reviews.
+            </p>
+            <ShareBusiness business={seller} isOwner />
+          </Card>
+        )}
 
         <Card className="p-3.5 mb-5 space-y-3">
           <div className="flex items-center justify-between">

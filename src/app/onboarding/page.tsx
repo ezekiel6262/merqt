@@ -8,6 +8,7 @@ import { CldUploadWidget } from 'next-cloudinary'
 import { useSupabaseClient } from '@/lib/supabase/client'
 import { ensureUserRow } from '@/lib/ensureUser'
 import { makeSlug } from '@/lib/slug'
+import { setStoredActiveSellerId } from '@/lib/activeSeller'
 import { getInitials } from '@/lib/format'
 import { placeLabel } from '@/lib/places'
 import { TradeSelect } from '@/components/shared/TradeSelect'
@@ -225,7 +226,9 @@ export default function OnboardingPage() {
         // non-fatal - worst case a stale draft prefills a future attempt
       }
 
-      router.push('/dashboard')
+      // Open the dashboard on the business just made, ready to share.
+      setStoredActiveSellerId(created.id)
+      router.push('/dashboard?new=1')
     } catch (err) {
       console.error('Onboarding error:', err)
       setError((err as { message?: string })?.message ?? 'Something went wrong')

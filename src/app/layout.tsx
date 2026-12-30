@@ -22,9 +22,15 @@ const plexMono = IBM_Plex_Mono({
   variable: '--font-plex-mono',
 })
 
+const title = 'Merqt: where independent businesses get found'
+const description = 'Find plumbers, chefs, cleaners, food sellers and other independent businesses near you, anywhere in Nigeria.'
+
 export const metadata: Metadata = {
-  title: 'Merqt: where independent businesses get found',
-  description: 'Find plumbers, chefs, cleaners, food sellers and other independent businesses near you, anywhere in Nigeria.',
+  metadataBase: new URL('https://merqt.com'),
+  title,
+  description,
+  openGraph: { type: 'website', siteName: 'Merqt', title, description, images: [{ url: '/api/share-image', width: 1200, height: 630 }] },
+  twitter: { card: 'summary_large_image' },
 }
 
 export default function RootLayout({

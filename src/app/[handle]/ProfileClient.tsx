@@ -15,6 +15,8 @@ import { Button } from '@/components/ui/Button'
 import { Stat } from '@/components/ui/Stat'
 import { Avatar } from '@/components/ui/Avatar'
 import { LocationMap } from '@/components/shared/LocationMap'
+import { ShareBusiness } from '@/components/shared/ShareBusiness'
+import { whatsappChatUrl } from '@/lib/share'
 
 const STRIPE_BG =
   'repeating-linear-gradient(45deg, oklch(0.92 0.03 265), oklch(0.92 0.03 265) 10px, oklch(0.995 0.004 70) 10px, oklch(0.995 0.004 70) 20px)'
@@ -96,9 +98,7 @@ export function ProfileClient({
   }
 
   const badges = computeTrustBadges(seller, badgeSignals)
-  const waLink = seller.whatsapp
-    ? `https://wa.me/${seller.whatsapp.replace(/\D/g, '')}?text=Hi, I found you on Merqt`
-    : null
+  const waLink = whatsappChatUrl(seller.whatsapp, 'Hi, I found you on Merqt')
 
   const starCounts = [5, 4, 3, 2, 1].map((star) => reviews.filter((r) => r.rating === star).length)
   const total = reviews.length || 1
@@ -158,6 +158,10 @@ export function ProfileClient({
                   <Button variant="primary">View marketplace</Button>
                 </Link>
               </div>
+            </div>
+
+            <div className="mb-4">
+              <ShareBusiness business={seller} isOwner={!!isOwnProfile} />
             </div>
 
             {badges.length > 0 && (
