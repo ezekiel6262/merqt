@@ -93,6 +93,13 @@ export function ProfileMenu({
             Merqt Premium
           </Link>
           <Link
+            href="/settings/notifications"
+            onClick={() => setOpen(false)}
+            className="block px-3.5 py-2.5 text-[13.5px] text-merqt-text hover:bg-merqt-bg border-t border-merqt-border"
+          >
+            Email alerts
+          </Link>
+          <Link
             href="/settings/account"
             onClick={() => setOpen(false)}
             className="block px-3.5 py-2.5 text-[13.5px] text-merqt-text hover:bg-merqt-bg border-t border-merqt-border"
