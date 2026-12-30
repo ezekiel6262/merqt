@@ -6,6 +6,7 @@ import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { useUser } from '@clerk/nextjs'
 import { useSupabaseClient } from '@/lib/supabase/client'
+import { PUBLIC_SELLER_COLUMNS } from '@/lib/sellerColumns'
 import { ensureUserRow } from '@/lib/ensureUser'
 import { haversineKm } from '@/lib/geo'
 import { useGeolocation } from '@/lib/useGeolocation'
@@ -47,7 +48,7 @@ export default function Home() {
       supabase.from('posts')
         .select('*, author:users(name, avatar_url, slug), seller:sellers(business_name, slug, logo_url, category), original:posts!repost_of_post_id(*, author:users(name, avatar_url, slug), seller:sellers(business_name, slug, logo_url, category))')
         .order('created_at', { ascending: false }).limit(20),
-      supabase.from('sellers').select('*').is('deactivated_at', null).order('rating', { ascending: false }).limit(4),
+      supabase.from('sellers').select(PUBLIC_SELLER_COLUMNS).is('deactivated_at', null).order('rating', { ascending: false }).limit(4),
       supabase.from('sellers').select('id, business_name, slug, logo_url, category, city, rating, order_count, latitude, longitude')
         .is('deactivated_at', null).not('latitude', 'is', null).limit(100),
       supabase.from('users').select('id, name, avatar_url, slug, latitude, longitude')

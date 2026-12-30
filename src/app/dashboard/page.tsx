@@ -7,6 +7,7 @@ import Link from 'next/link'
 import { formatNaira } from '@/lib/format'
 import { makeSlug } from '@/lib/slug'
 import { CATEGORIES, CITIES } from '@/lib/constants'
+import { IDENTITY_FILE_TYPES, IDENTITY_MAX_BYTES } from '@/lib/identityDocuments'
 import { resolveActiveSellerId, setStoredActiveSellerId } from '@/lib/activeSeller'
 import { Button } from '@/components/ui/Button'
 import { Card } from '@/components/ui/Card'
@@ -35,7 +36,8 @@ export default function DashboardPage() {
   const [statusMessage, setStatusMessage] = useState('')
   const [error, setError] = useState('')
 
-  const [identityDraftUrl, setIdentityDraftUrl] = useState<string | null>(null)
+  const [identityFile, setIdentityFile] = useState<File | null>(null)
+  const [identityReasons, setIdentityReasons] = useState<Record<string, string>>({})
   const [identitySubmitting, setIdentitySubmitting] = useState(false)
   const [identityError, setIdentityError] = useState('')
 
@@ -145,6 +147,12 @@ export default function DashboardPage() {
       .from('sellers').select('*').eq('user_id', userRow.id).eq('is_personal_shim', false).order('created_at', { ascending: true })
     const allSellers = sellerRows ?? []
     setSellers(allSellers)
+
+    const { data: reasonRows } = await supabase
+      .from('seller_identity_documents').select('seller_id, rejection_reason').in('seller_id', allSellers.map((s) => s.id))
+    setIdentityReasons(Object.fromEntries(
+      (reasonRows ?? []).filter((r) => r.rejection_reason).map((r) => [r.seller_id, r.rejection_reason])
+    ))
 
     const resolved = resolveActiveSellerId(allSellers)
     setActiveSellerId(resolved)
@@ -260,19 +268,49 @@ export default function DashboardPage() {
     setSaving(false)
   }
 
+  function chooseIdentityFile(file: File | null) {
+    setIdentityError('')
+    if (file && !Object.hasOwn(IDENTITY_FILE_TYPES, file.type)) {
+      setIdentityFile(null)
+      setIdentityError('Upload a JPG, PNG, WebP or PDF file')
+      return
+    }
+    if (file && file.size > IDENTITY_MAX_BYTES) {
+      setIdentityFile(null)
+      setIdentityError('That file is over 10 MB. Try a smaller photo.')
+      return
+    }
+    setIdentityFile(file)
+  }
+
   async function submitIdentityDocument() {
-    if (!identityDraftUrl || !seller) return
+    if (!identityFile || !seller) return
     setIdentitySubmitting(true)
     setIdentityError('')
     try {
+      const linkRes = await fetch('/api/agents/verification/upload-url', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ sellerId: seller.id, contentType: identityFile.type }),
+      })
+      const link = await linkRes.json()
+      if (!linkRes.ok) throw new Error(link.error ?? 'Something went wrong')
+
+      const uploadRes = await fetch(link.uploadUrl, {
+        method: 'PUT',
+        headers: { 'Content-Type': identityFile.type },
+        body: identityFile,
+      })
+      if (!uploadRes.ok) throw new Error('The upload did not go through. Please try again.')
+
       const res = await fetch('/api/agents/verification/identity-check', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ documentUrl: identityDraftUrl, sellerId: seller.id }),
+        body: JSON.stringify({ documentPath: link.path, sellerId: seller.id }),
       })
       const data = await res.json()
       if (!res.ok) throw new Error(data.error ?? 'Something went wrong')
-      setIdentityDraftUrl(null)
+      setIdentityFile(null)
       loadData()
     } catch (err: any) {
       setIdentityError(err.message ?? 'Something went wrong')
@@ -682,28 +720,27 @@ export default function DashboardPage() {
               <p className="text-xs text-merqt-text-muted mb-2.5">
                 Upload a government ID or business registration (CAC) document. A person reviews it before your profile shows as verified.
               </p>
-              {seller.identity_status === 'rejected' && seller.identity_rejection_reason && (
-                <p className="text-xs text-merqt-ochre-dark mb-2.5">{seller.identity_rejection_reason}</p>
+              {seller.identity_status === 'rejected' && identityReasons[seller.id] && (
+                <p className="text-xs text-merqt-ochre-dark mb-2.5">{identityReasons[seller.id]}</p>
               )}
-              <CldUploadWidget
-                uploadPreset="merqt_products"
-                onSuccess={(result: any) => setIdentityDraftUrl(result.info.secure_url)}
-              >
-                {({ open }) => (
-                  <button
-                    type="button"
-                    onClick={() => open()}
-                    className="w-full py-2 rounded border border-dashed border-merqt-indigo text-merqt-indigo text-sm font-semibold mb-2"
-                  >
-                    {identityDraftUrl ? '✓ Document selected' : '+ Upload document'}
-                  </button>
-                )}
-              </CldUploadWidget>
+              <label className="block w-full py-2 px-3 rounded border border-dashed border-merqt-indigo text-merqt-indigo text-sm font-semibold text-center mb-1.5 cursor-pointer truncate focus-within:ring-2 focus-within:ring-merqt-indigo">
+                {identityFile ? `✓ ${identityFile.name}` : '+ Choose document'}
+                <input
+                  type="file"
+                  className="sr-only"
+                  accept={Object.keys(IDENTITY_FILE_TYPES).join(',')}
+                  disabled={identitySubmitting}
+                  onChange={(e) => chooseIdentityFile(e.target.files?.[0] ?? null)}
+                />
+              </label>
+              <p className="text-xs text-merqt-text-muted mb-2">
+                JPG, PNG, WebP or PDF, up to 10 MB. Stored privately, never shown on your profile.
+              </p>
               {identityError && <p className="text-xs text-merqt-ochre-dark mb-2">{identityError}</p>}
               <Button
                 variant="primary"
                 className="w-full"
-                disabled={!identityDraftUrl || identitySubmitting}
+                disabled={!identityFile || identitySubmitting}
                 onClick={submitIdentityDocument}
               >
                 {identitySubmitting ? 'Submitting...' : 'Submit for verification'}

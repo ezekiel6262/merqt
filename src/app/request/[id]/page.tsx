@@ -1,5 +1,6 @@
 import { notFound } from 'next/navigation'
 import { createClient } from '@/lib/supabase/server'
+import { PUBLIC_SELLER_COLUMNS } from '@/lib/sellerColumns'
 import { RequestClient } from './RequestClient'
 
 export default async function RequestPage({
@@ -20,7 +21,7 @@ export default async function RequestPage({
 
   const { data: seller } = await supabase
     .from('sellers')
-    .select('*')
+    .select(PUBLIC_SELLER_COLUMNS)
     .eq('id', service.seller_id)
     .is('deactivated_at', null)
     .single()

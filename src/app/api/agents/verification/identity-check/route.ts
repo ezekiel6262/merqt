@@ -3,26 +3,13 @@ import { auth } from '@clerk/nextjs/server'
 import { GoogleGenAI, Type } from '@google/genai'
 import { logAgentAction } from '@/lib/agents/logAgentAction'
 import { createAdminClient } from '@/lib/supabase/admin'
-
-async function imageUrlToPart(url: string) {
-  try {
-    const res = await fetch(url)
-    if (!res.ok) return null
-    const mimeType = res.headers.get('content-type') ?? 'image/jpeg'
-    const buffer = await res.arrayBuffer()
-    const data = Buffer.from(buffer).toString('base64')
-    return { inlineData: { mimeType, data } }
-  } catch {
-    return null
-  }
-}
+import { IDENTITY_BUCKET, isOwnIdentityPath } from '@/lib/identityDocuments'
 
 export async function POST(req: Request) {
   const { userId } = auth()
   if (!userId) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
 
-  const { documentUrl, sellerId } = await req.json()
-  if (!documentUrl) return NextResponse.json({ error: 'documentUrl is required' }, { status: 400 })
+  const { documentPath, sellerId } = await req.json()
   if (!sellerId) return NextResponse.json({ error: 'sellerId is required' }, { status: 400 })
 
   const admin = createAdminClient()
@@ -30,8 +17,17 @@ export async function POST(req: Request) {
   if (!userRow) return NextResponse.json({ error: 'Not found' }, { status: 404 })
 
   const { data: sellerRow } = await admin
-    .from('sellers').select('id, business_name').eq('id', sellerId).eq('user_id', userRow.id).single()
+    .from('sellers').select('id, business_name, verified').eq('id', sellerId).eq('user_id', userRow.id).single()
   if (!sellerRow) return NextResponse.json({ error: 'Not found' }, { status: 404 })
+  if (sellerRow.verified) return NextResponse.json({ error: 'This business is already verified' }, { status: 400 })
+  if (!isOwnIdentityPath(documentPath, sellerRow.id)) {
+    return NextResponse.json({ error: 'That document could not be found' }, { status: 400 })
+  }
+
+  const { data: file, error: downloadError } = await admin.storage.from(IDENTITY_BUCKET).download(documentPath)
+  if (downloadError || !file) {
+    return NextResponse.json({ error: 'That document could not be found. Please upload it again.' }, { status: 400 })
+  }
 
   // This is NOT a legal identity check - it cannot confirm the document is
   // authentic or belongs to this seller. It only filters out obviously
@@ -42,8 +38,9 @@ export async function POST(req: Request) {
   let reason = ''
 
   try {
-    const imagePart = await imageUrlToPart(documentUrl)
-    if (!imagePart) throw new Error('Could not load document image')
+    const documentPart = {
+      inlineData: { mimeType: file.type, data: Buffer.from(await file.arrayBuffer()).toString('base64') },
+    }
 
     const ai = new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY! })
     const prompt = `You are a pre-screening assistant for Merqt, a trade marketplace in Nigeria. A seller ("${sellerRow.business_name}") has uploaded a document for identity verification.
@@ -58,7 +55,7 @@ Never claim to verify the person's actual identity or the document's authenticit
 
     const result = await ai.models.generateContent({
       model: 'gemini-flash-latest',
-      contents: [{ role: 'user', parts: [{ text: prompt }, imagePart] }],
+      contents: [{ role: 'user', parts: [{ text: prompt }, documentPart] }],
       config: {
         responseMimeType: 'application/json',
         responseSchema: {
@@ -87,18 +84,35 @@ Never claim to verify the person's actual identity or the document's authenticit
     console.error('Identity pre-check failed, leaving pending for manual review:', err)
   }
 
-  await admin.from('sellers').update({
-    identity_document_url: documentUrl,
-    identity_status: status,
-    identity_rejection_reason: reason || null,
-  }).eq('id', sellerRow.id)
+  const { data: previous } = await admin
+    .from('seller_identity_documents').select('storage_path').eq('seller_id', sellerRow.id).maybeSingle()
+
+  const { error: documentError } = await admin.from('seller_identity_documents').upsert({
+    seller_id: sellerRow.id,
+    storage_path: documentPath,
+    rejection_reason: reason || null,
+    uploaded_at: new Date().toISOString(),
+  })
+  const { error: statusError } = documentError
+    ? { error: documentError }
+    : await admin.from('sellers').update({ identity_status: status }).eq('id', sellerRow.id)
+  if (statusError) {
+    console.error('Could not save identity submission:', statusError)
+    return NextResponse.json({ error: 'Could not save your document. Please try again.' }, { status: 500 })
+  }
+
+  // Don't hold on to an ID that has been replaced.
+  if (previous?.storage_path && previous.storage_path !== documentPath) {
+    const { error: removeError } = await admin.storage.from(IDENTITY_BUCKET).remove([previous.storage_path])
+    if (removeError) console.error('Could not remove replaced identity document:', removeError)
+  }
 
   await logAgentAction({
     agentName: 'identity_verification_agent',
     entityType: 'clerk_user',
     entityId: userId,
     actionType: 'document_precheck',
-    input: { documentUrl },
+    input: { sellerId: sellerRow.id },
     output: { status, reason },
     confidence: null,
   })

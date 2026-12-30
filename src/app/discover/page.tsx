@@ -1,4 +1,5 @@
 import { createClient } from '@/lib/supabase/server'
+import { PUBLIC_SELLER_COLUMNS } from '@/lib/sellerColumns'
 import { DiscoverClient } from './DiscoverClient'
 
 export const dynamic = 'force-dynamic'
@@ -8,7 +9,7 @@ export default async function DiscoverPage() {
 
   const { data: sellers } = await supabase
     .from('sellers')
-    .select('*')
+    .select(PUBLIC_SELLER_COLUMNS)
     .is('deactivated_at', null)
     .eq('is_personal_shim', false)
     .order('rating', { ascending: false })

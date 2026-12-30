@@ -49,14 +49,21 @@ export function VerificationQueueClient({ initialSubmissions }: { initialSubmiss
                 <span className="text-[11px] font-semibold px-2.5 py-1 rounded bg-merqt-indigo-soft text-merqt-indigo-dark">Pending</span>
               </div>
 
-              {s.identity_document_url && (
-                <a href={s.identity_document_url} target="_blank" rel="noopener noreferrer">
-                  <img
-                    src={s.identity_document_url}
-                    alt="Submitted document"
-                    className="w-full max-h-80 object-contain rounded border border-merqt-border bg-merqt-bg mb-3"
-                  />
+              {s.hasDocument ? (
+                <a href={`/api/admin/verifications/${s.id}/document`} target="_blank" rel="noopener noreferrer">
+                  {s.isPdf ? (
+                    <span className="block text-sm font-semibold text-merqt-indigo mb-3">Open PDF document →</span>
+                  ) : (
+                    // eslint-disable-next-line @next/next/no-img-element
+                    <img
+                      src={`/api/admin/verifications/${s.id}/document`}
+                      alt="Submitted document"
+                      className="w-full max-h-80 object-contain rounded border border-merqt-border bg-merqt-bg mb-3"
+                    />
+                  )}
                 </a>
+              ) : (
+                <p className="text-xs text-merqt-ochre-dark mb-3">No document on file.</p>
               )}
 
               {rejectingId === s.id ? (

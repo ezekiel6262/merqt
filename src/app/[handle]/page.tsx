@@ -1,5 +1,6 @@
 import { notFound } from 'next/navigation'
 import { createClient } from '@/lib/supabase/server'
+import { PUBLIC_SELLER_COLUMNS } from '@/lib/sellerColumns'
 import { computeExtendedBadgeSignals } from '@/lib/sellerStats'
 import { Card } from '@/components/ui/Card'
 import { ProfileClient } from './ProfileClient'
@@ -17,7 +18,7 @@ export default async function ProfilePage({
 
   const { data: seller } = await supabase
     .from('sellers')
-    .select('*')
+    .select(PUBLIC_SELLER_COLUMNS)
     .eq('slug', slug)
     .single()
 

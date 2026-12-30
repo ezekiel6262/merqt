@@ -1,5 +1,6 @@
 import { notFound } from 'next/navigation'
 import { createClient } from '@/lib/supabase/server'
+import { PUBLIC_SELLER_COLUMNS } from '@/lib/sellerColumns'
 import { MarketplaceClient } from './MarketplaceClient'
 
 export default async function MarketplacePage({
@@ -14,7 +15,7 @@ export default async function MarketplacePage({
 
   const { data: seller } = await supabase
     .from('sellers')
-    .select('*')
+    .select(PUBLIC_SELLER_COLUMNS)
     .eq('slug', slug)
     .single()
 
