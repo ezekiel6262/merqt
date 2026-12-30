@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from 'react'
 import Link from 'next/link'
+import { EMPTY_REQUEST, saveRequestDraft } from '@/lib/requestDraft'
 import { useClerk } from '@clerk/nextjs'
 import { getInitials } from '@/lib/format'
 
@@ -108,7 +109,10 @@ export function ProfileMenu({
           </Link>
           <button
             type="button"
-            onClick={() => signOut({ redirectUrl: '/discover' })}
+            onClick={() => {
+              saveRequestDraft(EMPTY_REQUEST)
+              signOut({ redirectUrl: '/discover' })
+            }}
             className="w-full text-left px-3.5 py-2.5 text-[13.5px] text-merqt-ochre-dark hover:bg-merqt-bg border-t border-merqt-border"
           >
             Sign out

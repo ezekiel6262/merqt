@@ -12,6 +12,7 @@ import { formatNaira } from '@/lib/format'
 import { useSupabaseClient } from '@/lib/supabase/client'
 import { ensureUserRow } from '@/lib/ensureUser'
 import { signInUrl } from '@/lib/returnTo'
+import { EMPTY_REQUEST, loadRequestDraft, RequestDraft, saveRequestDraft } from '@/lib/requestDraft'
 import { resolveActiveSellerId } from '@/lib/activeSeller'
 import { URGENCY_OPTIONS, urgencyClasses, urgencyLabel, respondToRequest } from '@/lib/requests'
 import { Button } from '@/components/ui/Button'
@@ -21,7 +22,7 @@ import { Avatar } from '@/components/ui/Avatar'
 const PLACE_LABELS = STATES.flatMap((state) => Object.keys(PLACES[state]).map((area) => placeLabel({ state, area })))
 
 export function RequestsBoardClient({ initialRequests, availableNow }: { initialRequests: any[]; availableNow: any[] }) {
-  const { user } = useUser()
+  const { user, isLoaded } = useUser()
   const supabase = useSupabaseClient()
   const router = useRouter()
 
@@ -30,12 +31,10 @@ export function RequestsBoardClient({ initialRequests, availableNow }: { initial
   const [urgentOnly, setUrgentOnly] = useState(false)
   const [ownUserId, setOwnUserId] = useState<string | null>(null)
 
-  const [draftDesc, setDraftDesc] = useState('')
-  const [draftCategory, setDraftCategory] = useState('')
-  const [draftLocation, setDraftLocation] = useState('')
-  const [draftBudget, setDraftBudget] = useState('')
-  const [draftImage, setDraftImage] = useState<string | null>(null)
-  const [draftUrgency, setDraftUrgency] = useState<'urgent' | 'this_week' | 'flexible'>('flexible')
+  const [draft, setDraft] = useState<RequestDraft>(EMPTY_REQUEST)
+  const [restored, setRestored] = useState(false)
+  const [postError, setPostError] = useState('')
+  const change = (values: Partial<RequestDraft>) => setDraft((prev) => ({ ...prev, ...values }))
   const [posting, setPosting] = useState(false)
   const [respondingId, setRespondingId] = useState<string | null>(null)
 
@@ -48,6 +47,15 @@ export function RequestsBoardClient({ initialRequests, availableNow }: { initial
     loadOwnUserId()
   }, [user, supabase])
 
+  useEffect(() => {
+    const saved = loadRequestDraft()
+    if (!saved) return
+    setDraft(saved)
+    setRestored(true)
+  }, [])
+
+  useEffect(() => saveRequestDraft(draft), [draft])
+
   async function reloadRequests() {
     const { data } = await supabase
       .from('buyer_requests').select('*, buyer:users(name, avatar_url, slug)').eq('status', 'open').order('created_at', { ascending: false })
@@ -56,21 +64,26 @@ export function RequestsBoardClient({ initialRequests, availableNow }: { initial
 
   async function postRequest() {
     if (!user) { router.push(signInUrl()); return }
-    if (draftDesc.trim().length === 0) return
+    if (draft.description.trim().length === 0) return
     setPosting(true)
+    setPostError('')
     try {
       const userId = await ensureUserRow(supabase, user)
-      await supabase.from('buyer_requests').insert({
+      const { error } = await supabase.from('buyer_requests').insert({
         buyer_id: userId,
-        description: draftDesc.trim(),
-        category: draftCategory || null,
-        location: draftLocation || null,
-        budget: draftBudget ? parseFloat(draftBudget) : null,
-        urgency: draftUrgency,
-        image_url: draftImage,
+        description: draft.description.trim(),
+        category: draft.category || null,
+        location: draft.location || null,
+        budget: draft.budget ? parseFloat(draft.budget) : null,
+        urgency: draft.urgency,
+        image_url: draft.image,
       })
-      setDraftDesc(''); setDraftCategory(''); setDraftLocation(''); setDraftBudget(''); setDraftImage(null); setDraftUrgency('flexible')
+      if (error) throw error
+      setDraft(EMPTY_REQUEST)
+      setRestored(false)
       reloadRequests()
+    } catch {
+      setPostError('Your request was not posted. Check your connection and try again.')
     } finally {
       setPosting(false)
     }
@@ -136,9 +149,14 @@ export function RequestsBoardClient({ initialRequests, availableNow }: { initial
 
         <Card className="p-4 mb-5">
           <div className="text-sm font-semibold mb-3">Post what you need</div>
+          {restored && user && (
+            <p className="text-xs bg-merqt-indigo-soft text-merqt-indigo-dark rounded p-2.5 mb-3">
+              We kept what you wrote. It isn&apos;t posted yet - tap Post request when you&apos;re ready.
+            </p>
+          )}
           <textarea
-            value={draftDesc}
-            onChange={(e) => setDraftDesc(e.target.value)}
+            value={draft.description}
+            onChange={(e) => change({ description: e.target.value })}
             placeholder="What do you need help with?"
             className="w-full min-h-[56px] border border-merqt-border rounded px-3 py-2.5 text-sm outline-none focus:border-merqt-indigo resize-none mb-3"
           />
@@ -146,44 +164,44 @@ export function RequestsBoardClient({ initialRequests, availableNow }: { initial
           <datalist id="request-places">{PLACE_LABELS.map((l) => <option key={l} value={l} />)}</datalist>
           <div className="flex gap-2.5 mb-3 flex-wrap">
             <input
-              value={draftCategory}
-              onChange={(e) => setDraftCategory(e.target.value)}
+              value={draft.category}
+              onChange={(e) => change({ category: e.target.value })}
               placeholder="Who do you need? (e.g. Plumber)"
               aria-label="Who do you need?"
               list="request-trades"
               className="flex-1 min-w-[160px] border border-merqt-border rounded px-3 py-2 text-sm outline-none focus:border-merqt-indigo"
             />
             <input
-              value={draftLocation}
-              onChange={(e) => setDraftLocation(e.target.value)}
+              value={draft.location}
+              onChange={(e) => change({ location: e.target.value })}
               placeholder="Where? (e.g. Lekki, Lagos)"
               aria-label="Where?"
               list="request-places"
               className="flex-1 min-w-[160px] border border-merqt-border rounded px-3 py-2 text-sm outline-none focus:border-merqt-indigo"
             />
             <input
-              value={draftBudget}
-              onChange={(e) => setDraftBudget(e.target.value)}
+              value={draft.budget}
+              onChange={(e) => change({ budget: e.target.value })}
               placeholder="Budget (optional)"
               type="number"
               className="flex-1 min-w-[160px] border border-merqt-border rounded px-3 py-2 text-sm outline-none focus:border-merqt-indigo"
             />
           </div>
           <div className="flex items-center gap-2 flex-wrap mb-3">
-            <CldUploadWidget uploadPreset="merqt_products" onSuccess={(result: any) => setDraftImage(result.info.secure_url)}>
+            <CldUploadWidget uploadPreset="merqt_products" onSuccess={(result: any) => change({ image: result.info.secure_url })}>
               {({ open }) => (
                 <button
                   type="button"
                   onClick={() => open()}
                   className="border border-dashed border-merqt-border text-merqt-text-muted rounded px-2.5 py-1.5 text-xs font-semibold"
                 >
-                  {draftImage ? '✓ Photo added' : '+ Photo'}
+                  {draft.image ? '✓ Photo added' : '+ Photo'}
                 </button>
               )}
             </CldUploadWidget>
-            {draftImage && (
+            {draft.image && (
               // eslint-disable-next-line @next/next/no-img-element
-              <img src={draftImage} alt="" className="w-9 h-9 object-cover rounded border border-merqt-border" />
+              <img src={draft.image} alt="" className="w-9 h-9 object-cover rounded border border-merqt-border" />
             )}
           </div>
           <div className="flex items-center gap-2 flex-wrap">
@@ -191,17 +209,18 @@ export function RequestsBoardClient({ initialRequests, availableNow }: { initial
             {URGENCY_OPTIONS.map((u) => (
               <button
                 key={u.value}
-                onClick={() => setDraftUrgency(u.value)}
-                className={`text-xs font-semibold px-2.5 py-1.5 rounded ${draftUrgency === u.value ? urgencyClasses(u.value) : 'bg-merqt-bg border border-merqt-border text-merqt-text-muted'}`}
+                onClick={() => change({ urgency: u.value })}
+                className={`text-xs font-semibold px-2.5 py-1.5 rounded ${draft.urgency === u.value ? urgencyClasses(u.value) : 'bg-merqt-bg border border-merqt-border text-merqt-text-muted'}`}
               >
                 {u.label}
               </button>
             ))}
             <div className="flex-1" />
-            <Button variant="primary" disabled={posting || draftDesc.trim().length === 0} onClick={postRequest}>
+            <Button variant="primary" disabled={!isLoaded || posting || draft.description.trim().length === 0} onClick={postRequest}>
               {posting ? 'Posting...' : 'Post request'}
             </Button>
           </div>
+          {postError && <p role="alert" className="text-xs text-merqt-ochre-dark mt-2.5">{postError}</p>}
         </Card>
 
         <input
