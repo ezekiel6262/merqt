@@ -40,7 +40,7 @@ export function RequestDetailClient({ request }: { request: any }) {
     setResponding(true)
     try {
       const userId = await ensureUserRow(supabase, user)
-      const { data: sellerRows } = await supabase.from('sellers').select('id').eq('user_id', userId)
+      const { data: sellerRows } = await supabase.from('sellers').select('id').eq('user_id', userId).eq('is_personal_shim', false).is('deactivated_at', null)
       const sellerId = resolveActiveSellerId(sellerRows ?? [])
       if (!sellerId) { router.push('/onboarding'); return }
 

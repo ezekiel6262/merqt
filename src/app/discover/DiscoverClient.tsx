@@ -4,7 +4,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import Link from 'next/link'
 import { computeTrustBadges } from '@/lib/badges'
-import { SearchPlace, distanceText, locationLabel, matchPlace, nearestPlace, placeLabel, pointFor } from '@/lib/places'
+import { SearchPlace, distanceText, matchPlace, nearestPlace, placeLabel, pointFor } from '@/lib/places'
 import { TradeChoice, matchesText } from '@/lib/trades'
 import { useGeolocation } from '@/lib/useGeolocation'
 import { Badge } from '@/components/ui/Badge'
@@ -15,31 +15,17 @@ import { TradeSelect } from '@/components/shared/TradeSelect'
 import { PlaceFields } from '@/components/shared/PlaceFields'
 
 type Sort = 'recommended' | 'rating' | 'orders'
-type DirectoryFilter = 'all' | 'businesses' | 'people'
 export type InitialSearch = { q: string; category: string; trade: string | null; state: string; area: string; near: boolean }
 
 const PILL = 'px-3 py-1.5 rounded-pill border border-merqt-border bg-merqt-surface text-xs text-merqt-text whitespace-nowrap'
 
-const REPUTATION_TONE: Record<string, string> = {
-  New: 'bg-merqt-bg border border-merqt-border text-merqt-text-muted',
-  Emerging: 'bg-merqt-indigo-soft text-merqt-indigo-dark',
-  Skilled: 'bg-merqt-indigo-soft text-merqt-indigo-dark',
-  Expert: 'bg-merqt-ochre-soft text-merqt-ochre-dark',
-  Master: 'bg-merqt-ochre-dark text-merqt-surface',
-}
-
 export function DiscoverClient({
   sellers,
-  people,
-  peopleProjects,
   initial,
 }: {
   sellers: any[]
-  people: any[]
-  peopleProjects: any[]
   initial: InitialSearch
 }) {
-  const [directoryFilter, setDirectoryFilter] = useState<DirectoryFilter>('all')
   const [search, setSearch] = useState(initial.q)
   const [choice, setChoice] = useState<TradeChoice>({ category: initial.category, trade: initial.trade })
   const [state, setState] = useState(initial.state)
@@ -103,15 +89,8 @@ export function DiscoverClient({
   }, [nearMe, myLocation, state, area, radiusKm])
 
   const results = useMemo(() => {
-    const everyone = [
-      ...sellers.map((s) => ({ ...s, __type: 'business' as const })),
-      ...people.map((p) => ({ ...p, __type: 'person' as const })),
-    ]
-    return everyone
+    return sellers
       .filter((item) => {
-        if (directoryFilter === 'businesses' && item.__type !== 'business') return false
-        if (directoryFilter === 'people' && item.__type !== 'person') return false
-        // Only businesses can be verified or mark themselves available.
         if (verifiedOnly && !item.verified) return false
         if (availableNowOnly && !item.available_now) return false
         if (choice.trade ? item.trade !== choice.trade && !matchesText(choice.trade, { ...item, category: null }) : choice.category && item.category !== choice.category) return false
@@ -124,19 +103,9 @@ export function DiscoverClient({
         if (sort === 'rating') return Number(b.rating ?? 0) - Number(a.rating ?? 0)
         if (sort === 'orders') return (b.order_count ?? 0) - (a.order_count ?? 0)
         if (place.point) return (a.distanceKm ?? 9999) - (b.distanceKm ?? 9999)
-        // Ratings and proven projects aren't comparable, so newest first is
-        // the one fair order across businesses and people.
         return new Date(b.created_at).getTime() - new Date(a.created_at).getTime()
       })
-  }, [sellers, people, directoryFilter, verifiedOnly, availableNowOnly, choice, keywords, search, place, sort])
-
-  const peopleThumbnails = useMemo(() => {
-    const map = new Map<string, string>()
-    for (const p of peopleProjects) {
-      if (!map.has(p.user_id) && p.photos?.[0]) map.set(p.user_id, p.photos[0])
-    }
-    return map
-  }, [peopleProjects])
+  }, [sellers, verifiedOnly, availableNowOnly, choice, keywords, search, place, sort])
 
   const placeName = nearMe ? (myLocation ? 'near you' : '') : state ? `in ${placeLabel({ state, area: area.trim() || undefined })}` : ''
   const filtering = !!(search || choice.category || state || nearMe || verifiedOnly || availableNowOnly || keywords.length)
@@ -144,7 +113,7 @@ export function DiscoverClient({
   function clearAll() {
     clearAnswer()
     setSearch(''); setChoice({ category: '', trade: null }); setState(''); setArea(''); setNearMe(false)
-    setVerifiedOnly(false); setAvailableNowOnly(false); setDirectoryFilter('all')
+    setVerifiedOnly(false); setAvailableNowOnly(false)
   }
 
   return (
@@ -156,7 +125,7 @@ export function DiscoverClient({
             Need something done? Post a request →
           </Link>
         </div>
-        <p className="text-sm text-merqt-text-muted mb-5">Find independent businesses and workers near you.</p>
+        <p className="text-sm text-merqt-text-muted mb-5">Find independent businesses near you.</p>
 
         <Card className="p-4 mb-4 space-y-3">
           <div className="flex gap-2">
@@ -197,18 +166,6 @@ export function DiscoverClient({
         </Card>
 
         <div className="flex gap-2 flex-wrap items-center mb-5">
-          {(['all', 'businesses', 'people'] as DirectoryFilter[]).map((f) => (
-            <button
-              key={f}
-              onClick={() => setDirectoryFilter(f)}
-              className={'text-xs px-3 py-1.5 rounded-pill border font-semibold whitespace-nowrap ' +
-                (directoryFilter === f
-                  ? 'bg-merqt-indigo-soft text-merqt-indigo-dark border-merqt-indigo'
-                  : 'bg-merqt-surface text-merqt-text-muted border-merqt-border')}
-            >
-              {f === 'all' ? 'Everyone' : f === 'businesses' ? 'Businesses' : 'Solo workers'}
-            </button>
-          ))}
           <label className={`${PILL} flex items-center gap-1.5 cursor-pointer`}>
             <input type="checkbox" checked={verifiedOnly} onChange={(e) => setVerifiedOnly(e.target.checked)} />
             Verified only
@@ -238,24 +195,19 @@ export function DiscoverClient({
 
         {results.length === 0 ? (
           <Card className="p-10 text-center">
-            <p className="text-sm text-merqt-text-muted mb-3">No one here matches yet. Post what you need and let people come to you.</p>
+            <p className="text-sm text-merqt-text-muted mb-3">No business matches yet. Post what you need and let businesses come to you.</p>
             <Link href="/requests" className="text-sm font-semibold text-merqt-indigo">Post a request →</Link>
           </Card>
         ) : (
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-            {results.map((item) => {
-              if (item.__type === 'business') {
-                const s = item
+            {results.map((s) => {
                 const badges = computeTrustBadges(s)
                 return (
-                  <Link key={`business-${s.id}`} href={'/@' + s.slug}>
+                  <Link key={s.id} href={'/@' + s.slug}>
                     <Card className="p-4 h-full hover:border-merqt-indigo transition-colors cursor-pointer">
                       <div className="flex items-start justify-between mb-3 gap-2">
                         <Avatar src={s.logo_url} name={s.business_name} size={44} shape="square" />
                         <div className="flex flex-col items-end gap-1">
-                          <span className="text-[10px] font-bold px-2 py-0.5 rounded-pill bg-merqt-bg border border-merqt-border text-merqt-text-muted whitespace-nowrap">
-                            Business
-                          </span>
                           {s.available_now && (
                             <span className="text-[10px] font-bold px-2 py-0.5 rounded-pill bg-merqt-success-soft text-merqt-success-dark whitespace-nowrap">
                               Available now
@@ -282,44 +234,6 @@ export function DiscoverClient({
                     </Card>
                   </Link>
                 )
-              }
-
-              const p = item
-              const thumb = peopleThumbnails.get(p.id)
-              return (
-                <Link key={`person-${p.id}`} href={`/u/${p.slug}`}>
-                  <Card className="h-full hover:border-merqt-indigo transition-colors cursor-pointer overflow-hidden">
-                    {thumb ? (
-                      // eslint-disable-next-line @next/next/no-img-element
-                      <img src={thumb} alt="" className="w-full h-32 object-cover" />
-                    ) : null}
-                    <div className="p-4">
-                      {!thumb && <div className="mb-3"><Avatar src={p.avatar_url} name={p.name || 'Merqt member'} size={44} /></div>}
-                      <div className="flex items-center gap-2 mb-1 flex-wrap">
-                        <p className="font-semibold text-[15px]">{p.name || 'Merqt member'}</p>
-                        <span className="text-[10px] font-bold px-2 py-0.5 rounded-pill bg-merqt-bg border border-merqt-border text-merqt-text-muted whitespace-nowrap">
-                          Solo worker
-                        </span>
-                        <span className={`text-[10px] font-bold px-2 py-0.5 rounded-pill whitespace-nowrap ${REPUTATION_TONE[p.reputation_tier] ?? REPUTATION_TONE.New}`}>
-                          {p.reputation_tier ?? 'New'}
-                        </span>
-                      </div>
-                      {(p.trade || p.category || p.state) && (
-                        <p className="text-xs text-merqt-text-muted mb-1">{[p.trade ?? p.category, locationLabel(p)].filter(Boolean).join(' · ')}</p>
-                      )}
-                      {place.point && <p className="text-xs font-semibold text-merqt-indigo-dark mb-1">{distanceText(p)}</p>}
-                      <p className="text-xs text-merqt-text-muted mb-2">{p.headline}</p>
-                      {p.skills?.length > 0 && (
-                        <div className="flex gap-1.5 flex-wrap">
-                          {p.skills.slice(0, 3).map((s: string) => (
-                            <span key={s} className="text-[10.5px] font-semibold px-2 py-0.5 rounded-pill bg-merqt-indigo-soft text-merqt-indigo-dark">{s}</span>
-                          ))}
-                        </div>
-                      )}
-                    </div>
-                  </Card>
-                </Link>
-              )
             })}
           </div>
         )}

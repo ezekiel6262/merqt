@@ -16,6 +16,7 @@ export default async function DiscoverPage({ searchParams }: { searchParams: Par
 
   const supabase = createClient()
 
+  // Only businesses are listed. A personal profile is just the person.
   const { data: sellers } = await supabase
     .from('sellers')
     .select(PUBLIC_SELLER_COLUMNS)
@@ -23,25 +24,9 @@ export default async function DiscoverPage({ searchParams }: { searchParams: Par
     .eq('is_personal_shim', false)
     .order('rating', { ascending: false })
 
-  const { data: people } = await supabase
-    .from('users')
-    .select('id, name, slug, avatar_url, headline, skills, bio, category, trade, state, area, service_areas, service_radius_km, latitude, longitude, years_experience, reputation_score, reputation_tier, created_at')
-    .or('headline.not.is.null,category.not.is.null')
-    .not('slug', 'is', null)
-    .order('reputation_score', { ascending: false })
-
-  const { data: peopleProjects } = await supabase
-    .from('projects')
-    .select('user_id, photos')
-    .eq('moderation_status', 'approved')
-    .order('created_at', { ascending: false })
-    .limit(300)
-
   return (
     <DiscoverClient
       sellers={sellers ?? []}
-      people={people ?? []}
-      peopleProjects={peopleProjects ?? []}
       initial={{ q: param('q'), category, trade, state, area: state && param('area'), near: param('near') === '1' }}
     />
   )

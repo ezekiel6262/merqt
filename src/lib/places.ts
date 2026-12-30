@@ -117,8 +117,8 @@ export function serves(item: Located, where: Where): boolean {
 export type SearchPlace = { where: Where | null; point: Point | null; radiusKm: number }
 export type PlaceMatch = { matches: boolean; distanceKm: number | null; approximate: boolean; travels: boolean }
 
-// One rule for businesses and solo workers: they are based there, close
-// enough, or say they'll travel there.
+// One rule for every business: it is based there, close
+// enough, or says it travels there.
 export function matchPlace(item: Located, search: SearchPlace): PlaceMatch {
   const exact = item.latitude != null && item.longitude != null
   // Without coordinates, only a named area is precise enough to measure from.

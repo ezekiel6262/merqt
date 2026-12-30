@@ -9,8 +9,7 @@ import { CldUploadWidget } from 'next-cloudinary'
 import { getInitials, timeAgo } from '@/lib/format'
 import { useSupabaseClient } from '@/lib/supabase/client'
 import { ensureUserRow } from '@/lib/ensureUser'
-import { resolveOrCreateOwnSellerId, resolveSellerIdForMessaging } from '@/lib/shimSeller'
-import { NATIONWIDE, locationLabel } from '@/lib/places'
+import { locationLabel } from '@/lib/places'
 import { Button } from '@/components/ui/Button'
 import { Avatar } from '@/components/ui/Avatar'
 
@@ -43,7 +42,7 @@ export function UserProfileClient({
   seller,
 }: {
   profileUser: any
-  seller: { slug: string; business_name: string } | null
+  seller: { id: string; slug: string; business_name: string } | null
 }) {
   const { user } = useUser()
   const supabase = useSupabaseClient()
@@ -59,7 +58,6 @@ export function UserProfileClient({
   const [reviewsGiven, setReviewsGiven] = useState<any[]>([])
   const [ownUserId, setOwnUserId] = useState<string | null>(null)
   const [projects, setProjects] = useState<any[]>([])
-  const [canMessage, setCanMessage] = useState(false)
   const [messaging, setMessaging] = useState(false)
 
   const [showAddProject, setShowAddProject] = useState(false)
@@ -141,15 +139,6 @@ export function UserProfileClient({
   }, [user, supabase])
 
   useEffect(() => {
-    async function checkMessageable() {
-      if (user && user.id === profileUser.clerk_id) return
-      const sellerId = await resolveSellerIdForMessaging(supabase, profileUser.id)
-      setCanMessage(!!sellerId)
-    }
-    checkMessageable()
-  }, [profileUser.id, profileUser.clerk_id, user, supabase])
-
-  useEffect(() => {
     async function loadCounts() {
       const [{ count: followers }, { count: followingN }] = await Promise.all([
         supabase.from('follows').select('id', { count: 'exact', head: true }).eq('followee_user_id', profileUser.id),
@@ -222,11 +211,11 @@ export function UserProfileClient({
   }
 
   async function messageUser() {
+    if (!seller) return
     if (!user) { router.push('/login'); return }
     setMessaging(true)
     try {
-      const sellerId = await resolveSellerIdForMessaging(supabase, profileUser.id)
-      if (!sellerId) return
+      const sellerId = seller.id
       const viewerId = await ensureUserRow(supabase, user)
       const { data: existing } = await supabase
         .from('conversations').select('id').eq('buyer_id', viewerId).eq('seller_id', sellerId).single()
@@ -255,17 +244,16 @@ export function UserProfileClient({
   }
 
   async function addProject() {
-    if (!user || projectTitle.trim().length === 0) return
+    if (!user || !seller || projectTitle.trim().length === 0) return
     setSavingProject(true)
     setProjectError('')
     try {
       const viewerId = await ensureUserRow(supabase, user)
-      const sellerId = await resolveOrCreateOwnSellerId(supabase, viewerId, user.fullName ?? user.username ?? 'Merqt member')
 
       // The database sets verification and moderation status itself.
       const { data: created, error: insertError } = await supabase.from('projects').insert({
         user_id: viewerId,
-        seller_id: sellerId,
+        seller_id: seller.id,
         order_id: selectedOrderId || null,
         title: projectTitle.trim(),
         description: projectDescription.trim() || null,
@@ -350,9 +338,9 @@ export function UserProfileClient({
                       {profileUser.reputation_tier ?? 'New'}
                     </span>
                   </div>
-                  {(profileUser.category || profileUser.state) && (
+                  {profileUser.state && (
                     <p className="text-sm text-merqt-text-muted mb-1">
-                      {[profileUser.trade ?? profileUser.category, locationLabel(profileUser)].filter(Boolean).join(' · ')}
+                      {locationLabel(profileUser)}
                     </p>
                   )}
                   {profileUser.headline && (
@@ -392,7 +380,7 @@ export function UserProfileClient({
                   </Link>
                 ) : (
                   <>
-                    {canMessage && (
+                    {seller && (
                       <Button variant="ghost" disabled={messaging} onClick={messageUser}>
                         {messaging ? '...' : 'Message'}
                       </Button>
@@ -409,12 +397,6 @@ export function UserProfileClient({
                 )}
               </div>
             </div>
-
-            {profileUser.service_areas?.length > 0 && (
-              <p className="text-sm text-merqt-text-muted mb-4">
-                <span className="font-semibold text-merqt-text">Serves:</span> {profileUser.service_areas.map((a: string) => (a === NATIONWIDE ? 'All of Nigeria' : a)).join(' · ')}
-              </p>
-            )}
 
             {profileUser.bio && (
               <p className="text-[14.5px] leading-relaxed text-merqt-text border-t border-merqt-border pt-4">
@@ -433,7 +415,6 @@ export function UserProfileClient({
                 )}
                 <div className="flex gap-4 text-xs text-merqt-text-muted flex-wrap">
                   {profileUser.years_experience && <span>{profileUser.years_experience} years experience</span>}
-                  {profileUser.service_radius_km && <span>Travels up to {profileUser.service_radius_km} km</span>}
                 </div>
                 {profileUser.certifications?.length > 0 && (
                   <div className="flex gap-1.5 flex-wrap">
@@ -471,7 +452,10 @@ export function UserProfileClient({
             <div className="border-t border-merqt-border pt-4 mt-4">
               <div className="flex justify-between items-center mb-3">
                 <p className="text-sm font-semibold">Projects</p>
-                {isOwnProfile && (
+                {isOwnProfile && !seller && (
+                  <Link href="/onboarding" className="text-xs font-semibold text-merqt-indigo">Create a business to add your work</Link>
+                )}
+                {isOwnProfile && seller && (
                   <button
                     type="button"
                     onClick={() => setShowAddProject((v) => !v)}

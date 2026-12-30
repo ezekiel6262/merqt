@@ -29,7 +29,7 @@ export function HomeSearch() {
 
   return (
     <section className="max-w-6xl mx-auto mb-7">
-      <h1 className="sr-only">Find a business or worker</h1>
+      <h1 className="sr-only">Find a business</h1>
       <form
         onSubmit={(e: FormEvent) => { e.preventDefault(); open(false) }}
         className="bg-merqt-surface border border-merqt-border rounded-card p-4 grid gap-2 md:grid-cols-[1fr_1.4fr_auto_auto]"

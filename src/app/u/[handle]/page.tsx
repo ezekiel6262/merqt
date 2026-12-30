@@ -14,7 +14,7 @@ export default async function UserProfilePage({
 
   const { data: profileUser } = await supabase
     .from('users')
-    .select('id, clerk_id, name, avatar_url, cover_photo_url, bio, headline, skills, years_experience, certifications, service_radius_km, category, trade, state, area, service_areas, network_visible, order_count, previous_name, previous_name_until, reputation_score, reputation_tier, created_at')
+    .select('id, clerk_id, name, avatar_url, cover_photo_url, bio, headline, skills, years_experience, certifications, state, area, network_visible, order_count, previous_name, previous_name_until, reputation_score, reputation_tier, created_at')
     .eq('slug', slug)
     .single()
 
@@ -22,9 +22,10 @@ export default async function UserProfilePage({
 
   const { data: sellers } = await supabase
     .from('sellers')
-    .select('slug, business_name')
+    .select('id, slug, business_name')
     .eq('user_id', profileUser.id)
     .eq('is_personal_shim', false)
+    .is('deactivated_at', null)
     .order('created_at', { ascending: true })
     .limit(1)
 

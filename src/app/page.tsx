@@ -39,7 +39,6 @@ export default function Home() {
   const [postCandidates, setPostCandidates] = useState<any[]>([])
   const [sellers, setSellers] = useState<any[]>([])
   const [nearbySellerCandidates, setNearbySellerCandidates] = useState<any[]>([])
-  const [nearbyUserCandidates, setNearbyUserCandidates] = useState<any[]>([])
 
   const { myLocation, locationStatus, requestLocation } = useGeolocation()
 
@@ -49,21 +48,18 @@ export default function Home() {
   const [followedUserIds, setFollowedUserIds] = useState<Set<string>>(new Set())
 
   async function loadHome() {
-    const [{ data: postRows }, { data: sellerRows }, { data: nearbySellerRows }, { data: nearbyUserRows }] = await Promise.all([
+    const [{ data: postRows }, { data: sellerRows }, { data: nearbySellerRows }] = await Promise.all([
       supabase.from('posts')
         .select('*, author:users(name, avatar_url, slug), seller:sellers(business_name, slug, logo_url, category), original:posts!repost_of_post_id(*, author:users(name, avatar_url, slug), seller:sellers(business_name, slug, logo_url, category))')
         .order('created_at', { ascending: false }).limit(20),
       supabase.from('sellers').select(PUBLIC_SELLER_COLUMNS).eq('is_personal_shim', false).is('deactivated_at', null).order('rating', { ascending: false }).limit(4),
       supabase.from('sellers').select('id, business_name, slug, logo_url, category, trade, city, state, area, service_areas, rating, order_count, latitude, longitude')
         .eq('is_personal_shim', false).is('deactivated_at', null).not('state', 'is', null).limit(100),
-      supabase.from('users').select('id, name, avatar_url, slug, category, trade, headline, state, area, service_areas, service_radius_km, latitude, longitude')
-        .or('headline.not.is.null,category.not.is.null').or('latitude.not.is.null,state.not.is.null').limit(100),
     ])
     setPostCandidates(postRows ?? [])
     setPosts((postRows ?? []).slice(0, 8))
     setSellers(sellerRows ?? [])
     setNearbySellerCandidates(nearbySellerRows ?? [])
-    setNearbyUserCandidates(nearbyUserRows ?? [])
     setLoading(false)
   }
 
@@ -143,16 +139,6 @@ export default function Home() {
       .slice(0, 4)
   }, [myLocation, nearbySellerCandidates])
 
-  const nearbyBuyers = useMemo(() => {
-    if (!myLocation) return []
-    return nearbyUserCandidates
-      .filter((u) => u.id !== ownUserId)
-      .map((u) => ({ ...u, ...matchPlace(u, aroundMe(myLocation)) }))
-      .filter((u) => u.matches)
-      .sort(byDistance)
-      .slice(0, 4)
-  }, [myLocation, nearbyUserCandidates, ownUserId])
-
   async function toggleFollowSeller(sellerId: string) {
     if (!user) { router.push('/login'); return }
     const userId = await ensureUserRow(supabase, user)
@@ -202,49 +188,7 @@ export default function Home() {
       <HomeSearch />
       <div className="max-w-6xl mx-auto grid grid-cols-1 lg:grid-cols-[300px_1fr_300px] gap-5">
 
-        {/* Professionals around you */}
         <div>
-          <div className="mb-5">
-            <div className="flex justify-between items-baseline mb-3">
-              <h3 className="font-serif text-base font-semibold text-merqt-text">Professionals around you</h3>
-            </div>
-            {locationStatus !== 'granted' ? (
-              <Card className="p-3">
-                <p className="text-xs text-merqt-text-muted mb-2">See professionals near you and follow them.</p>
-                <Button variant="ghost" size="sm" disabled={locationStatus === 'requesting'} onClick={requestLocation}>
-                  {locationStatus === 'requesting' ? 'Locating...' : locationStatus === 'denied' ? 'Location unavailable' : 'Show professionals near me'}
-                </Button>
-              </Card>
-            ) : nearbyBuyers.length === 0 ? (
-              <p className="text-xs text-merqt-text-muted">No professionals listed near you yet.</p>
-            ) : (
-              <div className="flex flex-col gap-2">
-                {nearbyBuyers.map((b) => {
-                  const buyerInfo = (
-                    <div className="flex items-center gap-2.5 flex-1 min-w-0">
-                      <Avatar src={b.avatar_url} name={b.name || 'Professional'} size={32} />
-                      <div className="min-w-0">
-                        <div className="text-[12.5px] font-semibold truncate">{b.name || 'Professional'}</div>
-                        <div className="text-[11px] text-merqt-text-muted">{[b.trade ?? b.category, distanceText(b)].filter(Boolean).join(' · ')}</div>
-                      </div>
-                    </div>
-                  )
-                  return (
-                    <Card key={b.id} className="p-2.5 flex items-center gap-2.5">
-                      {b.slug ? <Link href={`/u/${b.slug}`} className="flex-1 min-w-0">{buyerInfo}</Link> : buyerInfo}
-                      <button
-                        onClick={() => toggleFollowUser(b.id)}
-                        className={`rounded px-2 py-1 text-[11px] font-semibold flex-shrink-0 ${followedUserIds.has(b.id) ? 'border border-merqt-border text-merqt-text-muted' : 'bg-merqt-indigo text-merqt-surface'}`}
-                      >
-                        {followedUserIds.has(b.id) ? 'Following' : 'Follow'}
-                      </button>
-                    </Card>
-                  )
-                })}
-              </div>
-            )}
-          </div>
-
           <Card className="p-3.5">
             <p className="text-sm font-semibold mb-1">Need something done?</p>
             <p className="text-xs text-merqt-text-muted mb-2.5">Post what you need and let businesses respond.</p>

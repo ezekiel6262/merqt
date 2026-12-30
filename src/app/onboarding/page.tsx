@@ -264,8 +264,8 @@ export default function OnboardingPage() {
           </button>
         </div>
         <div className="text-center mb-7">
-          <h1 className="font-serif text-2xl font-semibold text-merqt-text mb-1.5">Set up your Merqt profile</h1>
-          <p className="text-merqt-text-muted text-sm">Your trade profile on Merqt. Takes 2 minutes. Not selling yet? You can skip this and browse as a client.</p>
+          <h1 className="font-serif text-2xl font-semibold text-merqt-text mb-1.5">Set up your business</h1>
+          <p className="text-merqt-text-muted text-sm">This is how customers find you. It takes 2 minutes. Just looking? Skip this and browse.</p>
         </div>
 
         <StepDots steps={STEP_LABELS} current={step} />
@@ -303,6 +303,7 @@ export default function OnboardingPage() {
                 onChange={(e) => setBusinessName(e.target.value)}
                 placeholder="e.g. Zara Fabrics Lagos"
               />
+              <p className="text-xs text-merqt-text-muted mt-1">Work alone? Use your own name, like Tunde Plumbing.</p>
               {businessName.length >= 3 && (
                 <p className="text-xs text-merqt-text-muted mt-1">
                   Your link: merqt.com/@{makeSlug(businessName)}
