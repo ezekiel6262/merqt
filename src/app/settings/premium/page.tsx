@@ -38,10 +38,14 @@ function PremiumSettingsInner() {
   async function load() {
     if (!user) return
     const userId = await ensureUserRow(supabase, user)
-    const { data } = await supabase
-      .from('users').select('premium_status, premium_current_period_end').eq('id', userId).single()
-    setPremiumStatus(data?.premium_status ?? 'none')
-    setPeriodEnd(data?.premium_current_period_end ?? null)
+    const res = await fetch('/api/premium/status')
+    if (res.ok) {
+      const premium = await res.json()
+      setPremiumStatus(premium.status ?? 'none')
+      setPeriodEnd(premium.periodEnd ?? null)
+    } else {
+      setError('Could not load your Premium status. Refresh to try again.')
+    }
     const { count } = await supabase.from('sellers').select('id', { count: 'exact', head: true }).eq('user_id', userId)
     setBusinessCount(count ?? 0)
     setLoading(false)

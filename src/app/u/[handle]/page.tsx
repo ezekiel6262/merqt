@@ -14,7 +14,7 @@ export default async function UserProfilePage({
 
   const { data: profileUser } = await supabase
     .from('users')
-    .select('*')
+    .select('id, clerk_id, name, avatar_url, cover_photo_url, bio, headline, skills, years_experience, certifications, service_radius_km, network_visible, order_count, previous_name, previous_name_until, reputation_score, reputation_tier, created_at')
     .eq('slug', slug)
     .single()
 

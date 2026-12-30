@@ -53,7 +53,9 @@ export default function ProfileSettingsPage() {
     async function load() {
       if (!user) return
       const id = await ensureUserRow(supabase, user)
-      const { data } = await supabase.from('users').select('*').eq('id', id).single()
+      const { data } = await supabase.from('users')
+        .select('name, bio, headline, skills, years_experience, certifications, service_radius_km, slug, avatar_url, cover_photo_url, name_changed_at, slug_changed_at, network_visible, location_visible')
+        .eq('id', id).single()
       setUserId(id)
       setName(data?.name ?? '')
       setBio(data?.bio ?? '')

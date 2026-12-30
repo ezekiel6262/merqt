@@ -87,7 +87,7 @@ export default function SellerOrdersPage() {
 
     const { data: orderRows } = await supabase
       .from('orders')
-      .select('*, product:products(name, type), buyer:users(name, email)')
+      .select('*, product:products(name, type), buyer:users(name)')
       .eq('seller_id', activeSellerId)
       .order('created_at', { ascending: false })
 
@@ -305,7 +305,7 @@ export default function SellerOrdersPage() {
                     </div>
                     <p className="font-semibold text-sm">{o.product?.name}</p>
                     <p className="text-xs text-merqt-text-muted">
-                      From {o.buyer?.name || o.buyer?.email || 'a client'}
+                      From {o.buyer?.name || 'a client'}
                     </p>
                   </div>
                   <p className="font-mono text-sm font-semibold text-merqt-indigo">{formatNaira(o.total_amount)}</p>
