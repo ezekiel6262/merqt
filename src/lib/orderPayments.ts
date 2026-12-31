@@ -4,10 +4,10 @@ import type { SupabaseClient } from '@supabase/supabase-js'
 // Paystack's own message land here, in either order. The amount must already
 // have been checked. If the order was cancelled meanwhile, the database marks
 // it for a refund.
-export async function recordOrderPayment(admin: SupabaseClient, orderId: string, reference: string) {
+export async function recordOrderPayment(admin: SupabaseClient, orderId: string, reference: string, chargeKobo?: number) {
   const { error } = await admin
     .from('orders')
-    .update({ payment_status: 'paid', paid_at: new Date().toISOString(), paystack_reference: reference })
+    .update({ payment_status: 'paid', paid_at: new Date().toISOString(), paystack_reference: reference, paystack_fee: typeof chargeKobo === 'number' ? chargeKobo / 100 : null })
     .eq('id', orderId)
     .eq('payment_status', 'pending')
   if (error) {

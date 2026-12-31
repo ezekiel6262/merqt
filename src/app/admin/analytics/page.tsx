@@ -1,6 +1,7 @@
 import { notFound } from 'next/navigation'
 import { currentUserIsAdmin } from '@/lib/admin'
 import { createAdminClient } from '@/lib/supabase/admin'
+import { formatNaira } from '@/lib/format'
 import { Card } from '@/components/ui/Card'
 
 export const dynamic = 'force-dynamic'
@@ -69,6 +70,24 @@ function summarize(agentName: string, actionType: string, output: any): string {
   }
 }
 
+type EscrowEarnings = {
+  completed: number
+  fees: number
+  refunded: number
+  paystack_charges: number
+  held: number
+  held_fees: number
+}
+
+function MoneyRow({ label, amount }: { label: string; amount: number }) {
+  return (
+    <div className="flex justify-between gap-3">
+      <span>{label}</span>
+      <span className="font-mono whitespace-nowrap">{amount < 0 ? `-${formatNaira(-amount)}` : formatNaira(amount)}</span>
+    </div>
+  )
+}
+
 function GrowthRow({ label, buckets, color }: { label: string; buckets: { date: string; count: number }[]; color: string }) {
   const max = Math.max(1, ...buckets.map((b) => b.count))
   const total = buckets.reduce((sum, b) => sum + b.count, 0)
@@ -94,12 +113,13 @@ export default async function AdminAnalyticsPage() {
 
   const admin = createAdminClient()
 
-  const [{ data: recentActions }, { data: allActions30d }, { data: userRows }, { data: sellerRows }, { data: orderRows }] = await Promise.all([
+  const [{ data: recentActions }, { data: allActions30d }, { data: userRows }, { data: sellerRows }, { data: orderRows }, { data: earnings }] = await Promise.all([
     admin.from('agent_actions').select('agent_name, action_type, output, confidence, created_at').order('created_at', { ascending: false }).limit(30),
     admin.from('agent_actions').select('agent_name, created_at').gte('created_at', daysAgoIso(30)),
     admin.from('users').select('created_at').gte('created_at', daysAgoIso(14)),
     admin.from('sellers').select('created_at').gte('created_at', daysAgoIso(14)),
     admin.from('orders').select('created_at').gte('created_at', daysAgoIso(14)),
+    admin.rpc('escrow_earnings').single<EscrowEarnings>(),
   ])
 
   const agentCounts = new Map<string, number>()
@@ -117,6 +137,26 @@ export default async function AdminAnalyticsPage() {
       <div className="max-w-2xl mx-auto">
         <h1 className="font-serif text-2xl font-semibold text-merqt-text mb-1">Analytics</h1>
         <p className="text-sm text-merqt-text-muted mb-6">Platform growth and agent activity, at a glance.</p>
+
+        {earnings && (
+          <Card className="p-4 mb-5">
+            <p className="text-sm font-semibold mb-3">Earned from escrow orders (all time)</p>
+            <div className="flex flex-col gap-2 text-sm">
+              <MoneyRow label={`Fees from ${earnings.completed} completed order${earnings.completed === 1 ? '' : 's'}`} amount={earnings.fees} />
+              <MoneyRow
+                label={`Paystack charges${earnings.refunded ? `, including ${earnings.refunded} cancelled` : ''}`}
+                amount={-earnings.paystack_charges}
+              />
+              <div className="border-t border-merqt-border pt-2 font-semibold">
+                <MoneyRow label="Merqt kept" amount={Math.round((earnings.fees - earnings.paystack_charges) * 100) / 100} />
+              </div>
+            </div>
+            <p className="text-xs text-merqt-text-muted mt-3">
+              {earnings.held > 0 && `${formatNaira(earnings.held_fees)} more in fees from ${earnings.held} paid order${earnings.held === 1 ? '' : 's'} still in progress. `}
+              Paystack&apos;s charge for sending payouts is not included.
+            </p>
+          </Card>
+        )}
 
         <Card className="p-4 mb-5">
           <p className="text-sm font-semibold mb-3">Growth (last 14 days)</p>

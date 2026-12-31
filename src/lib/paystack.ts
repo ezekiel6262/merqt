@@ -33,6 +33,7 @@ export async function verifyTransaction(reference: string) {
     status: string
     amount: number
     reference: string
+    fees?: number
   }>
 }
 

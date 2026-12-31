@@ -40,7 +40,7 @@ export async function POST(req: Request) {
       return NextResponse.json({ error: 'Payment could not be verified' }, { status: 400 })
     }
 
-    const saved = await recordOrderPayment(admin, order.id, reference)
+    const saved = await recordOrderPayment(admin, order.id, reference, result.fees)
     if (!saved) return NextResponse.json({ error: 'Your payment went through but was not saved. Refresh this page to try again.' }, { status: 500 })
 
     return NextResponse.json({ ok: true, cancelled: saved.cancelled })

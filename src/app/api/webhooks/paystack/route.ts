@@ -46,7 +46,7 @@ export async function POST(req: Request) {
       .from('orders').select('id, total_amount').eq('id', orderId).eq('payment_method', 'platform').maybeSingle()
     if (order && data.currency === 'NGN' && data.amount === Math.round(Number(order.total_amount) * 100)) {
       // Not saved: let Paystack send it again.
-      if (!(await recordOrderPayment(admin, order.id, data.reference))) {
+      if (!(await recordOrderPayment(admin, order.id, data.reference, data.fees))) {
         return NextResponse.json({ error: 'Not saved' }, { status: 500 })
       }
     } else if (error) {

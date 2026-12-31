@@ -5,6 +5,7 @@ import { useUser } from '@clerk/nextjs'
 import { useSupabaseClient } from '@/lib/supabase/client'
 import Link from 'next/link'
 import { formatNaira } from '@/lib/format'
+import { ESCROW_FEE_LABEL, escrowFee, sellerShare } from '@/lib/fees'
 import { makeSlug } from '@/lib/slug'
 import { placeLabel } from '@/lib/places'
 import { TradeSelect } from '@/components/shared/TradeSelect'
@@ -794,6 +795,14 @@ export default function DashboardPage() {
                 <input className="w-full border border-merqt-border rounded px-3 py-2 text-sm outline-none focus:border-merqt-indigo"
                   value={price} onChange={(e) => setPrice(e.target.value)}
                   placeholder="4500" type="number" />
+                {type === 'physical' && (
+                  <p className="text-xs text-merqt-text-muted mt-1">
+                    {Number(price) > 0
+                      ? `If a client pays through Merqt, you receive ${formatNaira(sellerShare(Number(price), escrowFee(Number(price))))} after the ${ESCROW_FEE_LABEL} fee.`
+                      : `Orders paid through Merqt have a ${ESCROW_FEE_LABEL} fee.`}{' '}
+                    Orders paid directly to you are free.
+                  </p>
+                )}
               </div>
               <div>
                 <label className="block text-sm font-semibold mb-1">Description (optional)</label>

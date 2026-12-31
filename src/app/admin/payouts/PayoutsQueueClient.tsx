@@ -3,18 +3,24 @@
 
 import { useState } from 'react'
 import { formatNaira } from '@/lib/format'
+import { sellerShare } from '@/lib/fees'
 import { Button } from '@/components/ui/Button'
 import { Card } from '@/components/ui/Card'
 
 export function PayoutsQueueClient({ initialPayouts }: { initialPayouts: any[] }) {
   const [payouts, setPayouts] = useState(initialPayouts)
   const [busyId, setBusyId] = useState<string | null>(null)
+  const [failedId, setFailedId] = useState<string | null>(null)
 
   async function markPaid(orderId: string) {
     setBusyId(orderId)
+    setFailedId(null)
     try {
-      await fetch(`/api/admin/payouts/${orderId}/mark-paid`, { method: 'POST' })
+      const res = await fetch(`/api/admin/payouts/${orderId}/mark-paid`, { method: 'POST' })
+      if (!res.ok) throw new Error()
       setPayouts((prev) => prev.filter((p) => p.id !== orderId))
+    } catch {
+      setFailedId(orderId)
     } finally {
       setBusyId(null)
     }
@@ -25,8 +31,8 @@ export function PayoutsQueueClient({ initialPayouts }: { initialPayouts: any[] }
       <div className="max-w-2xl mx-auto">
         <h1 className="font-serif text-2xl font-semibold text-merqt-text mb-1">Pending payouts</h1>
         <p className="text-sm text-merqt-text-muted mb-6">
-          Clients have confirmed receipt on these orders and released their escrow payment - pay the business directly
-          (bank transfer, Paystack dashboard, etc.) then mark it done here. Merqt doesn&apos;t move money to businesses
+          Clients have confirmed receipt on these orders and released their escrow payment. Send each business the amount shown
+          (bank transfer, Paystack dashboard, etc.) then mark it done here. Merqt&apos;s fee is already taken off. Merqt doesn&apos;t move money to businesses
           automatically yet.
         </p>
 
@@ -48,11 +54,15 @@ export function PayoutsQueueClient({ initialPayouts }: { initialPayouts: any[] }
                     {p.seller?.whatsapp ? ` · WhatsApp ${p.seller.whatsapp}` : ''}
                   </p>
                 </div>
-                <p className="font-mono text-sm font-semibold text-merqt-indigo">{formatNaira(p.total_amount)}</p>
+                <p className="font-mono text-sm font-semibold text-merqt-indigo">{formatNaira(sellerShare(p.total_amount, p.merqt_fee))}</p>
               </div>
+              <p className="text-xs text-merqt-text-muted">
+                Client paid {formatNaira(p.total_amount)} · Merqt fee {formatNaira(p.merqt_fee)}
+              </p>
               <p className="text-xs text-merqt-text-muted mb-3">
                 Released {new Date(p.released_at).toLocaleDateString('en-NG', { day: 'numeric', month: 'short' })}
               </p>
+              {failedId === p.id && <p className="text-xs text-merqt-ochre-dark mb-2">That wasn&apos;t saved. Try again.</p>}
               <Button variant="primary" className="w-full" disabled={busyId === p.id} onClick={() => markPaid(p.id)}>
                 {busyId === p.id ? 'Marking...' : "I've paid this business"}
               </Button>

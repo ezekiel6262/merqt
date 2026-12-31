@@ -6,6 +6,7 @@ import { useSupabaseClient } from '@/lib/supabase/client'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { formatNaira } from '@/lib/format'
+import { ESCROW_FEE_LABEL, escrowFee, sellerShare } from '@/lib/fees'
 import { DISPUTE_CATEGORY_LABEL } from '@/lib/disputes'
 import { resolveActiveSellerId } from '@/lib/activeSeller'
 import { openConversation } from '@/lib/conversations'
@@ -276,6 +277,9 @@ export default function SellerOrdersPage() {
                   </div>
                   {actionError?.id === o.id && <p className="text-xs text-merqt-ochre-dark mb-2">{actionError?.message}</p>}
                   {o.message && <p className="text-sm text-merqt-text-muted mb-3">&ldquo;{o.message}&rdquo;</p>}
+                  <p className="text-xs text-merqt-text-muted mb-3">
+                    If they pay through Merqt, you receive {formatNaira(sellerShare(o.amount, escrowFee(o.amount)))} after the {ESCROW_FEE_LABEL} fee.
+                  </p>
                   <div className="flex gap-2">
                     <Button
                       variant="ghost"
@@ -402,6 +406,13 @@ export default function SellerOrdersPage() {
 
                 {isCancelled && o.cancel_reason && (
                   <p className="text-[11.5px] text-merqt-text-muted mb-2">Cancellation reason: {o.cancel_reason}</p>
+                )}
+
+                {o.merqt_fee > 0 && !isCancelled && (
+                  <div className="bg-merqt-indigo-soft text-merqt-indigo-dark rounded p-2.5 mb-2 text-xs">
+                    <p className="font-semibold">You receive {formatNaira(sellerShare(o.total_amount, o.merqt_fee))}</p>
+                    <p>{formatNaira(o.total_amount)} minus Merqt&apos;s {formatNaira(o.merqt_fee)} fee ({ESCROW_FEE_LABEL})</p>
+                  </div>
                 )}
 
                 {awaitingPayment(o) && !isCancelled && (
