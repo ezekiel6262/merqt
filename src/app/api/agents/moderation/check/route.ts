@@ -1,23 +1,12 @@
 import { NextResponse } from 'next/server'
 import { auth } from '@clerk/nextjs/server'
-import { GoogleGenAI, Type } from '@google/genai'
+import { Type } from '@google/genai'
+import { askAIForJson } from '@/lib/agents/askAI'
+import { photoPart } from '@/lib/agents/photoPart'
 import { logAgentAction } from '@/lib/agents/logAgentAction'
 import { createAdminClient } from '@/lib/supabase/admin'
 
-async function imageUrlToPart(url: string) {
-  // Links come from the browser, so only fetch from where Merqt uploads.
-  if (!url.startsWith('https://res.cloudinary.com/')) return null
-  try {
-    const res = await fetch(url)
-    if (!res.ok) return null
-    const mimeType = res.headers.get('content-type') ?? 'image/jpeg'
-    const buffer = await res.arrayBuffer()
-    const data = Buffer.from(buffer).toString('base64')
-    return { inlineData: { mimeType, data } }
-  } catch {
-    return null
-  }
-}
+export const maxDuration = 60
 
 // Checks a new listing and creates it in one step, so the result can't be
 // skipped or changed on the way to the database.
@@ -66,10 +55,9 @@ export async function POST(req: Request) {
 
   try {
     const imageParts = (
-      await Promise.all(images.slice(0, 6).map(imageUrlToPart))
+      await Promise.all(images.slice(0, 6).map(photoPart))
     ).filter((p): p is { inlineData: { mimeType: string; data: string } } => p !== null)
 
-    const ai = new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY! })
     const prompt = `You are a content reviewer for Merqt, a public trade marketplace in Nigeria. A seller has submitted a new listing. You are checking two SEPARATE, INDEPENDENT things - do not mix them up.
 
 Listing name: "${name}"
@@ -90,8 +78,7 @@ Respond with:
 - flaggedCategory: one of "explicit_content", "prohibited_item", "hate_content", "scam_or_spam", "other" if flagged, or "none" if approved.
 - confidence: your confidence in the Check 2 verdict, 0 to 1.`
 
-    const result = await ai.models.generateContent({
-      model: 'gemini-flash-latest',
+    const raw = await askAIForJson({
       contents: [{ role: 'user', parts: [{ text: prompt }, ...imageParts] }],
       config: {
         responseMimeType: 'application/json',
@@ -112,8 +99,6 @@ Respond with:
         },
       },
     })
-
-    const raw = JSON.parse(result.text ?? '{}')
     parsed = {
       verdict: raw.verdict === 'approved' ? 'approved' : 'flagged',
       reason: typeof raw.reason === 'string' ? raw.reason : '',

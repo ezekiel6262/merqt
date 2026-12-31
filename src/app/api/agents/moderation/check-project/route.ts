@@ -1,23 +1,12 @@
 import { NextResponse } from 'next/server'
 import { auth } from '@clerk/nextjs/server'
-import { GoogleGenAI, Type } from '@google/genai'
+import { Type } from '@google/genai'
+import { askAIForJson } from '@/lib/agents/askAI'
+import { photoPart } from '@/lib/agents/photoPart'
 import { logAgentAction } from '@/lib/agents/logAgentAction'
 import { createAdminClient } from '@/lib/supabase/admin'
 
-async function imageUrlToPart(url: string) {
-  // Photo links are stored by the member, so only fetch from where Merqt uploads.
-  if (!url.startsWith('https://res.cloudinary.com/')) return null
-  try {
-    const res = await fetch(url)
-    if (!res.ok) return null
-    const mimeType = res.headers.get('content-type') ?? 'image/jpeg'
-    const buffer = await res.arrayBuffer()
-    const data = Buffer.from(buffer).toString('base64')
-    return { inlineData: { mimeType, data } }
-  } catch {
-    return null
-  }
-}
+export const maxDuration = 60
 
 export async function POST(req: Request) {
   const { userId } = auth()
@@ -48,10 +37,9 @@ export async function POST(req: Request) {
 
   try {
     const imageParts = (
-      await Promise.all((Array.isArray(photos) ? photos : []).slice(0, 6).map(imageUrlToPart))
+      await Promise.all((Array.isArray(photos) ? photos : []).slice(0, 6).map(photoPart))
     ).filter((p): p is { inlineData: { mimeType: string; data: string } } => p !== null)
 
-    const ai = new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY! })
     const prompt = `You are a content reviewer for Merqt, a public professional reputation network in Nigeria. A member has posted a completed project to their portfolio - this is proof-of-work content, publicly visible on their profile.
 
 Project title: "${title}"
@@ -65,8 +53,7 @@ Respond with:
 - flaggedCategory: one of "explicit_content", "prohibited_item", "hate_content", "scam_or_spam", "other" if flagged, or "none" if approved.
 - confidence: your confidence in the verdict, 0 to 1.`
 
-    const result = await ai.models.generateContent({
-      model: 'gemini-flash-latest',
+    const raw = await askAIForJson({
       contents: [{ role: 'user', parts: [{ text: prompt }, ...imageParts] }],
       config: {
         responseMimeType: 'application/json',
@@ -85,8 +72,6 @@ Respond with:
         },
       },
     })
-
-    const raw = JSON.parse(result.text ?? '{}')
     parsed = {
       verdict: raw.verdict === 'approved' ? 'approved' : 'flagged',
       reason: typeof raw.reason === 'string' ? raw.reason : '',

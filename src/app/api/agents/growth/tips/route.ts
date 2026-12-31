@@ -1,10 +1,13 @@
 import { NextResponse } from 'next/server'
 import { auth } from '@clerk/nextjs/server'
-import { GoogleGenAI, Type } from '@google/genai'
+import { Type } from '@google/genai'
+import { askAIForJson, QUICK } from '@/lib/agents/askAI'
 import { logAgentAction } from '@/lib/agents/logAgentAction'
 import { createAdminClient } from '@/lib/supabase/admin'
 
 const TIP_TTL_MS = 24 * 60 * 60 * 1000
+
+export const maxDuration = 60
 
 export async function POST(req: Request) {
   const { userId } = auth()
@@ -53,7 +56,6 @@ export async function POST(req: Request) {
   let tip = seller.growth_tip ?? ''
 
   try {
-    const ai = new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY! })
     const prompt = `You are a growth coach for sellers on Merqt, a trade marketplace in Nigeria. Give this seller ONE short, specific, actionable tip to improve their business on the platform, based on their own numbers compared to similar sellers.
 
 This seller (category: ${seller.category}):
@@ -69,8 +71,7 @@ ${peerCount > 0 ? `Other sellers in the same category (${peerCount} of them) ave
 
 Rules: one sentence, specific and actionable (not generic encouragement like "keep up the good work"), friendly but direct tone. If they have listings with no photo, that is usually the single highest-impact fix - prioritize it unless something else clearly matters more.`
 
-    const result = await ai.models.generateContent({
-      model: 'gemini-flash-latest',
+    const raw = await askAIForJson({
       contents: prompt,
       config: {
         responseMimeType: 'application/json',
@@ -80,9 +81,7 @@ Rules: one sentence, specific and actionable (not generic encouragement like "ke
           required: ['tip'],
         },
       },
-    })
-
-    const raw = JSON.parse(result.text ?? '{}')
+    }, QUICK)
     if (typeof raw.tip === 'string' && raw.tip.trim()) {
       tip = raw.tip.trim()
       await admin

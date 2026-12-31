@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server'
 import { auth } from '@clerk/nextjs/server'
-import { GoogleGenAI } from '@google/genai'
+import { askAIForText, QUICK } from '@/lib/agents/askAI'
 import { logAgentAction } from '@/lib/agents/logAgentAction'
 import { createAdminClient } from '@/lib/supabase/admin'
 
@@ -9,6 +9,8 @@ const STUCK_THRESHOLD_MS = 48 * 60 * 60 * 1000
 function isTerminal(status: string) {
   return status === 'delivered' || status === 'completed' || status === 'cancelled'
 }
+
+export const maxDuration = 60
 
 export async function POST(req: Request) {
   const { userId } = auth()
@@ -42,7 +44,6 @@ export async function POST(req: Request) {
 
   let note = 'This order hasn\'t been updated in a while - consider following up.'
   try {
-    const ai = new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY! })
     const prompt = `You are an operations assistant for Merqt, a trade marketplace in Nigeria. A seller has an order/request that has been sitting in the same status for a while without progressing. Write ONE short, friendly, actionable sentence nudging the seller to move it forward.
 
 Type: ${order.is_service ? 'service request' : 'product order'}
@@ -52,11 +53,7 @@ ${order.request_description ? `Buyer's request: "${order.request_description}"` 
 
 Keep it under 25 words, written for a small business owner, no jargon.`
 
-    const result = await ai.models.generateContent({
-      model: 'gemini-flash-latest',
-      contents: prompt,
-    })
-    if (result.text) note = result.text.trim()
+    note = await askAIForText({ contents: prompt }, QUICK)
   } catch (err) {
     console.error('Shepherd nudge generation failed, using fallback note:', err)
   }

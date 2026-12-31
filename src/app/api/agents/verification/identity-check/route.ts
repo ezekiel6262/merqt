@@ -1,9 +1,12 @@
 import { NextResponse } from 'next/server'
 import { auth } from '@clerk/nextjs/server'
-import { GoogleGenAI, Type } from '@google/genai'
+import { Type } from '@google/genai'
+import { askAIForJson } from '@/lib/agents/askAI'
 import { logAgentAction } from '@/lib/agents/logAgentAction'
 import { createAdminClient } from '@/lib/supabase/admin'
 import { IDENTITY_BUCKET, isOwnIdentityPath } from '@/lib/identityDocuments'
+
+export const maxDuration = 60
 
 export async function POST(req: Request) {
   const { userId } = auth()
@@ -42,7 +45,6 @@ export async function POST(req: Request) {
       inlineData: { mimeType: file.type, data: Buffer.from(await file.arrayBuffer()).toString('base64') },
     }
 
-    const ai = new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY! })
     const prompt = `You are a pre-screening assistant for Merqt, a trade marketplace in Nigeria. A seller ("${sellerRow.business_name}") has uploaded a document for identity verification.
 
 You CANNOT confirm this document is authentic or that it belongs to this person - that requires a human reviewer. Your ONLY job is to catch obviously invalid submissions before a human looks at the rest.
@@ -53,8 +55,7 @@ Look at the attached image and decide:
 
 Never claim to verify the person's actual identity or the document's authenticity - only whether the right TYPE of document was submitted.`
 
-    const result = await ai.models.generateContent({
-      model: 'gemini-flash-latest',
+    const raw = await askAIForJson({
       contents: [{ role: 'user', parts: [{ text: prompt }, documentPart] }],
       config: {
         responseMimeType: 'application/json',
@@ -68,8 +69,6 @@ Never claim to verify the person's actual identity or the document's authenticit
         },
       },
     })
-
-    const raw = JSON.parse(result.text ?? '{}')
     if (raw.looksLikeValidDocument === false) {
       status = 'rejected'
       reason = typeof raw.reason === 'string' ? raw.reason : 'This does not look like a valid ID or business document.'

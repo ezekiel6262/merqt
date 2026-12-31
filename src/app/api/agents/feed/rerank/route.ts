@@ -1,9 +1,12 @@
 import { NextResponse } from 'next/server'
 import { auth } from '@clerk/nextjs/server'
-import { GoogleGenAI, Type } from '@google/genai'
+import { Type } from '@google/genai'
+import { askAIForJson, QUICK } from '@/lib/agents/askAI'
 import { logAgentAction } from '@/lib/agents/logAgentAction'
 
 type CandidatePost = { id: string; isSeller: boolean; category: string | null; hoursAgo: number; excerpt: string }
+
+export const maxDuration = 60
 
 export async function POST(req: Request) {
   const { userId } = auth()
@@ -18,7 +21,6 @@ export async function POST(req: Request) {
   let order: string[] = posts.map((p) => p.id)
 
   try {
-    const ai = new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY! })
     const candidateList = posts
       .map((p, i) => `${i + 1}. id=${p.id} | ${p.isSeller ? 'business' : 'buyer'} | category=${p.category ?? 'none'} | posted ${p.hoursAgo}h ago | "${p.excerpt}"`)
       .join('\n')
@@ -31,8 +33,7 @@ ${candidateList}
 
 Reorder these by how relevant/interesting they would be to this specific viewer, while still generally favoring recent posts - do not bury something posted minutes ago beneath something a week old just for a small relevance edge. Return the post ids in your recommended order, most relevant first, including every id exactly once.`
 
-    const result = await ai.models.generateContent({
-      model: 'gemini-flash-latest',
+    const raw = await askAIForJson({
       contents: prompt,
       config: {
         responseMimeType: 'application/json',
@@ -42,9 +43,7 @@ Reorder these by how relevant/interesting they would be to this specific viewer,
           required: ['order'],
         },
       },
-    })
-
-    const raw = JSON.parse(result.text ?? '{}')
+    }, QUICK)
     if (Array.isArray(raw.order) && raw.order.length > 0) {
       const validIds = new Set(posts.map((p) => p.id))
       const cleaned = raw.order.filter((id: string) => validIds.has(id))

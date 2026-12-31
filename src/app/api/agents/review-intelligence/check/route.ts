@@ -1,8 +1,11 @@
 import { NextResponse } from 'next/server'
 import { auth } from '@clerk/nextjs/server'
-import { GoogleGenAI, Type } from '@google/genai'
+import { Type } from '@google/genai'
+import { askAIForJson } from '@/lib/agents/askAI'
 import { logAgentAction } from '@/lib/agents/logAgentAction'
 import { createAdminClient } from '@/lib/supabase/admin'
+
+export const maxDuration = 60
 
 export async function POST(req: Request) {
   console.log('review-intelligence/check: request received')
@@ -32,7 +35,6 @@ export async function POST(req: Request) {
   let reason = ''
 
   try {
-    const ai = new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY! })
     const prompt = `You are a review-quality reviewer for Merqt, a trade marketplace in Nigeria. A buyer left this review for a completed order:
 
 Star rating: ${rating} out of 5
@@ -48,8 +50,7 @@ Respond with:
 - flagged: true or false
 - reason: if flagged, one short sentence explaining why. Empty string if not flagged.`
 
-    const result = await ai.models.generateContent({
-      model: 'gemini-flash-latest',
+    const raw = await askAIForJson({
       contents: prompt,
       config: {
         responseMimeType: 'application/json',
@@ -63,8 +64,6 @@ Respond with:
         },
       },
     })
-
-    const raw = JSON.parse(result.text ?? '{}')
     flagged = raw.flagged === true
     reason = typeof raw.reason === 'string' ? raw.reason : ''
   } catch (err) {

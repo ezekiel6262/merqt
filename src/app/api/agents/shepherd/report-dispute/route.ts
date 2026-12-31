@@ -1,8 +1,11 @@
 import { NextResponse } from 'next/server'
 import { auth } from '@clerk/nextjs/server'
-import { GoogleGenAI, Type } from '@google/genai'
+import { Type } from '@google/genai'
+import { askAIForJson, QUICK } from '@/lib/agents/askAI'
 import { logAgentAction } from '@/lib/agents/logAgentAction'
 import { createAdminClient } from '@/lib/supabase/admin'
+
+export const maxDuration = 60
 
 export async function POST(req: Request) {
   const { userId } = auth()
@@ -29,7 +32,6 @@ export async function POST(req: Request) {
   let category = 'other'
   let suggestedAction = ''
   try {
-    const ai = new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY! })
     const prompt = `A buyer on Merqt (a Nigerian trade marketplace) reported a problem with an order. Categorize it and suggest one short next step for the seller.
 
 Order type: ${order.is_service ? 'service request' : 'product order'}
@@ -39,8 +41,7 @@ Respond with:
 - category: one of "not_received", "not_as_described", "quality_issue", "other"
 - suggestedAction: one short sentence suggesting what the seller should do next.`
 
-    const result = await ai.models.generateContent({
-      model: 'gemini-flash-latest',
+    const raw = await askAIForJson({
       contents: prompt,
       config: {
         responseMimeType: 'application/json',
@@ -53,8 +54,7 @@ Respond with:
           required: ['category', 'suggestedAction'],
         },
       },
-    })
-    const raw = JSON.parse(result.text ?? '{}')
+    }, QUICK)
     category = typeof raw.category === 'string' ? raw.category : 'other'
     suggestedAction = typeof raw.suggestedAction === 'string' ? raw.suggestedAction : ''
   } catch (err) {

@@ -1,10 +1,13 @@
 import { NextResponse } from 'next/server'
 import { auth } from '@clerk/nextjs/server'
-import { GoogleGenAI, Type } from '@google/genai'
+import { Type } from '@google/genai'
+import { askAIForJson, QUICK } from '@/lib/agents/askAI'
 import { logAgentAction } from '@/lib/agents/logAgentAction'
 import { checkRateLimit } from '@/lib/agents/rateLimit'
 import { GROUPS, TRADES, groupOf } from '@/lib/trades'
 import { STATES } from '@/lib/places'
+
+export const maxDuration = 60
 
 export async function POST(req: Request) {
   const { userId } = auth()
@@ -30,7 +33,6 @@ export async function POST(req: Request) {
   }
 
   try {
-    const ai = new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY! })
     const prompt = `You are a search-intent parser for Merqt, a trade marketplace in Nigeria where buyers browse a directory of sellers/service providers.
 A buyer typed this free-text search: "${query}"
 
@@ -48,8 +50,7 @@ Extract structured search intent from the buyer's text:
 
 Only extract what the fixed lists and buyer's own words support. Never fabricate a price, date, or rating filter - Merqt's current search cannot check those.`
 
-    const result = await ai.models.generateContent({
-      model: 'gemini-flash-latest',
+    const raw = await askAIForJson({
       contents: prompt,
       config: {
         responseMimeType: 'application/json',
@@ -66,9 +67,7 @@ Only extract what the fixed lists and buyer's own words support. Never fabricate
           required: ['trade', 'category', 'state', 'area', 'keywords', 'explanation'],
         },
       },
-    })
-
-    const raw = JSON.parse(result.text ?? '{}')
+    }, QUICK)
     const trade = TRADES.includes(raw.trade) ? raw.trade : null
     const state = STATES.includes(raw.state) ? raw.state : null
     parsed = {
