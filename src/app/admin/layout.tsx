@@ -1,6 +1,7 @@
 import { notFound } from 'next/navigation'
 import Link from 'next/link'
 import { currentUserIsAdmin } from '@/lib/admin'
+import { ONLINE_PAYMENTS } from '@/lib/payments'
 
 export default async function AdminLayout({ children }: { children: React.ReactNode }) {
   if (!(await currentUserIsAdmin())) notFound()
@@ -12,9 +13,9 @@ export default async function AdminLayout({ children }: { children: React.ReactN
           <Link href="/admin" className="text-[13px] font-semibold text-merqt-text-muted hover:text-merqt-text">
             Overview
           </Link>
-          <Link href="/admin/refunds" className="text-[13px] font-semibold text-merqt-text-muted hover:text-merqt-text">
+          {ONLINE_PAYMENTS && <Link href="/admin/refunds" className="text-[13px] font-semibold text-merqt-text-muted hover:text-merqt-text">
             Refunds
-          </Link>
+          </Link>}
           <Link href="/admin/verifications" className="text-[13px] font-semibold text-merqt-text-muted hover:text-merqt-text">
             Verifications
           </Link>
@@ -33,9 +34,9 @@ export default async function AdminLayout({ children }: { children: React.ReactN
           <Link href="/admin/disputes" className="text-[13px] font-semibold text-merqt-text-muted hover:text-merqt-text">
             Disputes
           </Link>
-          <Link href="/admin/payouts" className="text-[13px] font-semibold text-merqt-text-muted hover:text-merqt-text">
+          {ONLINE_PAYMENTS && <Link href="/admin/payouts" className="text-[13px] font-semibold text-merqt-text-muted hover:text-merqt-text">
             Payouts
-          </Link>
+          </Link>}
           <Link href="/admin/analytics" className="text-[13px] font-semibold text-merqt-text-muted hover:text-merqt-text">
             Analytics
           </Link>

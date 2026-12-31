@@ -1,11 +1,13 @@
 import { NextResponse } from 'next/server'
 import { auth } from '@clerk/nextjs/server'
 import { createAdminClient } from '@/lib/supabase/admin'
+import { ONLINE_PAYMENTS } from '@/lib/payments'
 import { initializeTransaction } from '@/lib/paystack'
 
 export async function POST(req: Request) {
   const { userId } = auth()
   if (!userId) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
+  if (!ONLINE_PAYMENTS) return NextResponse.json({ error: 'Online payments are not available yet' }, { status: 503 })
 
   const { orderId } = await req.json()
   if (!orderId) return NextResponse.json({ error: 'orderId is required' }, { status: 400 })

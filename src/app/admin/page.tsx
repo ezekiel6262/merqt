@@ -1,6 +1,7 @@
 import { notFound } from 'next/navigation'
 import { auth } from '@clerk/nextjs/server'
 import { currentUserIsAdmin } from '@/lib/admin'
+import { ONLINE_PAYMENTS } from '@/lib/payments'
 import Link from 'next/link'
 import { createAdminClient } from '@/lib/supabase/admin'
 import { Card } from '@/components/ui/Card'
@@ -45,7 +46,8 @@ export default async function AdminOverviewPage() {
     { label: 'Flagged business posts', value: flaggedPosts, href: '/admin/connections' },
     { label: 'Open disputes', value: openDisputes, href: '/admin/disputes' },
     { label: 'Pending payouts', value: pendingPayouts, href: '/admin/payouts' },
-  ]
+    // With payments off, only show these if money is still owed.
+  ].filter((c) => ONLINE_PAYMENTS || c.value > 0 || !['/admin/refunds', '/admin/payouts'].includes(c.href))
 
   return (
     <div className="min-h-screen bg-merqt-bg py-8 px-5">

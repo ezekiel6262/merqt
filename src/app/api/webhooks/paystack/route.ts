@@ -5,7 +5,9 @@ import { PREMIUM_PRICE_KOBO } from '@/lib/premium'
 import { orderIdFromReference, recordOrderPayment } from '@/lib/orderPayments'
 
 function verifySignature(rawBody: string, signature: string | null): boolean {
-  const secret = process.env.PAYSTACK_SECRET_KEY ?? ''
+  const secret = process.env.PAYSTACK_SECRET_KEY
+  // Without a key, anyone could sign a message.
+  if (!secret) return false
   const expected = Buffer.from(crypto.createHmac('sha512', secret).update(rawBody).digest('hex'))
   const provided = Buffer.from(signature ?? '')
   if (provided.length !== expected.length) return false

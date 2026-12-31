@@ -10,6 +10,7 @@ import { useSupabaseClient } from '@/lib/supabase/client'
 import { ensureUserRow } from '@/lib/ensureUser'
 import { openConversation } from '@/lib/conversations'
 import { formatNaira } from '@/lib/format'
+import { ONLINE_PAYMENTS } from '@/lib/payments'
 import { Button } from '@/components/ui/Button'
 import { Card } from '@/components/ui/Card'
 import { Skeleton } from '@/components/ui/Skeleton'
@@ -495,7 +496,7 @@ function ActivityInner() {
                       </p>
                     )}
 
-                    {o.payment_method === 'platform' && o.payment_status === 'pending' && !isTerminal(o.status) && (
+                    {ONLINE_PAYMENTS && o.payment_method === 'platform' && o.payment_status === 'pending' && !isTerminal(o.status) && (
                       <div className="bg-merqt-indigo-soft rounded p-2.5 mt-2 mb-2">
                         <p className="text-xs text-merqt-indigo-dark mb-2">
                           You haven&apos;t paid for this order yet. {o.seller?.business_name} will start once you do.

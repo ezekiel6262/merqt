@@ -5,6 +5,7 @@ import Link from 'next/link'
 import { EMPTY_REQUEST, saveRequestDraft } from '@/lib/requestDraft'
 import { useClerk } from '@clerk/nextjs'
 import { getInitials } from '@/lib/format'
+import { ONLINE_PAYMENTS } from '@/lib/payments'
 
 export function ProfileMenu({
   name,
@@ -86,13 +87,13 @@ export function ProfileMenu({
               {isSeller ? '+ Add a business' : 'Become a business'}
             </Link>
           )}
-          <Link
+          {ONLINE_PAYMENTS && <Link
             href="/settings/premium"
             onClick={() => setOpen(false)}
             className="block px-3.5 py-2.5 text-[13.5px] font-semibold text-merqt-ochre-dark hover:bg-merqt-bg border-t border-merqt-border"
           >
             Merqt Premium
-          </Link>
+          </Link>}
           <Link
             href="/settings/notifications"
             onClick={() => setOpen(false)}

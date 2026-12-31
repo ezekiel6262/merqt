@@ -6,6 +6,7 @@ import { useSupabaseClient } from '@/lib/supabase/client'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { formatNaira } from '@/lib/format'
+import { ONLINE_PAYMENTS } from '@/lib/payments'
 import { ESCROW_FEE_LABEL, escrowFee, sellerShare } from '@/lib/fees'
 import { DISPUTE_CATEGORY_LABEL } from '@/lib/disputes'
 import { resolveActiveSellerId } from '@/lib/activeSeller'
@@ -277,9 +278,11 @@ export default function SellerOrdersPage() {
                   </div>
                   {actionError?.id === o.id && <p className="text-xs text-merqt-ochre-dark mb-2">{actionError?.message}</p>}
                   {o.message && <p className="text-sm text-merqt-text-muted mb-3">&ldquo;{o.message}&rdquo;</p>}
-                  <p className="text-xs text-merqt-text-muted mb-3">
-                    If they pay through Merqt, you receive {formatNaira(sellerShare(o.amount, escrowFee(o.amount)))} after the {ESCROW_FEE_LABEL} fee.
-                  </p>
+                  {ONLINE_PAYMENTS && (
+                    <p className="text-xs text-merqt-text-muted mb-3">
+                      If they pay through Merqt, you receive {formatNaira(sellerShare(o.amount, escrowFee(o.amount)))} after the {ESCROW_FEE_LABEL} fee.
+                    </p>
+                  )}
                   <div className="flex gap-2">
                     <Button
                       variant="ghost"

@@ -2,6 +2,7 @@ import { notFound } from 'next/navigation'
 import { currentUserIsAdmin } from '@/lib/admin'
 import { createAdminClient } from '@/lib/supabase/admin'
 import { formatNaira } from '@/lib/format'
+import { ONLINE_PAYMENTS } from '@/lib/payments'
 import { Card } from '@/components/ui/Card'
 
 export const dynamic = 'force-dynamic'
@@ -138,7 +139,7 @@ export default async function AdminAnalyticsPage() {
         <h1 className="font-serif text-2xl font-semibold text-merqt-text mb-1">Analytics</h1>
         <p className="text-sm text-merqt-text-muted mb-6">Platform growth and agent activity, at a glance.</p>
 
-        {earnings && (
+        {ONLINE_PAYMENTS && earnings && (
           <Card className="p-4 mb-5">
             <p className="text-sm font-semibold mb-3">Earned from escrow orders (all time)</p>
             <div className="flex flex-col gap-2 text-sm">

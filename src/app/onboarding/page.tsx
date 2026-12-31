@@ -19,6 +19,7 @@ import { Card } from '@/components/ui/Card'
 import { StepDots } from '@/components/ui/StepDots'
 import { LocationPicker } from '@/components/shared/LocationPicker'
 import { EMPTY_LOCATION, type BusinessLocation } from '@/lib/businessLocation'
+import { ONLINE_PAYMENTS } from '@/lib/payments'
 
 const STEP_LABELS = ['Basics', 'Location', 'Details', 'Review']
 const DRAFT_KEY = 'merqt_onboarding_draft'
@@ -191,11 +192,13 @@ export default function OnboardingPage() {
           <Card className="p-6 text-center">
             <h1 className="font-serif text-2xl font-semibold text-merqt-text mb-2">You&apos;ve reached your business limit</h1>
             <p className="text-merqt-text-muted text-sm mb-5">
-              Your account can have 1 business profile. Upgrade to Premium to launch up to 5.
+              {ONLINE_PAYMENTS
+                ? 'Your account can have 1 business profile. Upgrade to Premium to launch up to 5.'
+                : 'You have added as many businesses as your account allows for now.'}
             </p>
             <div className="flex gap-2.5 justify-center">
               <Link href="/dashboard"><Button variant="ghost" size="lg">Go to dashboard</Button></Link>
-              <Link href="/settings/premium"><Button variant="primary" size="lg">Upgrade to Premium</Button></Link>
+              {ONLINE_PAYMENTS && <Link href="/settings/premium"><Button variant="primary" size="lg">Upgrade to Premium</Button></Link>}
             </div>
           </Card>
         </div>

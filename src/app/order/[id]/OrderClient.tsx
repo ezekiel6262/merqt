@@ -6,18 +6,19 @@ import { useUser } from '@clerk/nextjs'
 import { useSupabaseClient } from '@/lib/supabase/client'
 import { ensureUserRow } from '@/lib/ensureUser'
 import { formatNaira } from '@/lib/format'
+import { ONLINE_PAYMENTS } from '@/lib/payments'
 import { SignInLink } from '@/components/shared/SignInLink'
 import { Button } from '@/components/ui/Button'
 import { Card } from '@/components/ui/Card'
 import { StepDots } from '@/components/ui/StepDots'
 
-const STEP_LABELS = ['Delivery', 'Payment', 'Summary', 'Done']
+const STEP_LABELS = ONLINE_PAYMENTS ? ['Delivery', 'Payment', 'Summary', 'Done'] : ['Delivery', 'Summary', 'Done']
 
 export function OrderClient({
   product,
   seller,
   offerId,
-  verifyReference,
+  verifyReference: givenReference,
   verifyOrderId,
 }: {
   product: any
@@ -28,6 +29,7 @@ export function OrderClient({
 }) {
   const { user, isLoaded, isSignedIn } = useUser()
   const supabase = useSupabaseClient()
+  const verifyReference = ONLINE_PAYMENTS ? givenReference : undefined
 
   const [step, setStep] = useState(verifyReference ? 3 : 0)
   const [quantity, setQuantity] = useState(1)
@@ -220,7 +222,7 @@ export function OrderClient({
   return (
     <div className="min-h-screen bg-merqt-bg py-8 px-5">
       <div className="max-w-lg mx-auto">
-        <StepDots steps={STEP_LABELS} current={step} />
+        <StepDots steps={STEP_LABELS} current={!ONLINE_PAYMENTS && step > 0 ? step - 1 : step} />
 
         {step === 0 && (
           <Card className="p-5">
@@ -322,7 +324,7 @@ export function OrderClient({
               rows={2} value={note} onChange={(e) => setNote(e.target.value)}
               placeholder="Note to business (optional)" />
 
-            <Button variant="primary" size="lg" className="w-full" disabled={needsAddress} onClick={() => setStep(1)}>Continue</Button>
+            <Button variant="primary" size="lg" className="w-full" disabled={needsAddress} onClick={() => setStep(ONLINE_PAYMENTS ? 1 : 2)}>Continue</Button>
             {needsAddress && (
               <p className="text-xs text-merqt-text-muted text-center mt-2">Add a delivery address, or choose to collect it yourself</p>
             )}
@@ -355,17 +357,22 @@ export function OrderClient({
             <div className="flex flex-col gap-2.5 text-[13.5px] mb-5">
               <div className="flex justify-between"><span className="text-merqt-text-muted">Item</span><span>{product.name} × {quantity}</span></div>
               <div className="flex justify-between"><span className="text-merqt-text-muted">Delivery to</span><span className="max-w-[260px] text-right">{collecting ? 'You will collect it' : `${address || 'Not provided'}${city ? `, ${city}` : ''}`}</span></div>
-              <div className="flex justify-between"><span className="text-merqt-text-muted">Payment</span><span>{payment === 'platform' ? 'Escrow through Merqt' : 'Direct to seller'}</span></div>
-              <div className="flex justify-between items-center">
+              <div className="flex justify-between"><span className="text-merqt-text-muted">Payment</span><span className="max-w-[260px] text-right">{payment === 'platform' ? 'Escrow through Merqt' : ONLINE_PAYMENTS ? 'Direct to seller' : `Directly to ${seller.business_name}`}</span></div>
+              {ONLINE_PAYMENTS && <div className="flex justify-between items-center">
                 <span className="text-merqt-text-muted">Escrow status</span>
                 <span className={`text-[11.5px] font-semibold px-2.5 py-1 rounded ${payment === 'platform' ? 'bg-merqt-success-soft text-merqt-success-dark' : 'bg-merqt-bg border border-merqt-border text-merqt-text-muted'}`}>
                   {payment === 'platform' ? 'Funds will be held in escrow' : 'Not escrowed'}
                 </span>
-              </div>
+              </div>}
               <div className="flex justify-between border-t border-merqt-border pt-2.5 font-semibold">
                 <span>Total</span><span className="font-mono">{formatNaira(total)}</span>
               </div>
             </div>
+            {!ONLINE_PAYMENTS && (
+              <p className="text-xs text-merqt-text-muted mb-4">
+                You and {seller.business_name} agree how and when to pay. Merqt doesn&apos;t collect or hold the money.
+              </p>
+            )}
             {error && (
               <p className="text-sm text-merqt-ochre-dark mb-2.5">
                 {error}
@@ -373,7 +380,7 @@ export function OrderClient({
               </p>
             )}
             <div className="flex gap-2.5">
-              {!unpaidOrderId && <Button variant="ghost" size="lg" onClick={() => setStep(1)}>Back</Button>}
+              {!unpaidOrderId && <Button variant="ghost" size="lg" onClick={() => setStep(ONLINE_PAYMENTS ? 1 : 0)}>Back</Button>}
               <Button variant="primary" size="lg" className="flex-1" disabled={placing} onClick={placeOrder}>
                 {placing
                   ? payment === 'platform' ? 'Redirecting to payment...' : 'Placing order...'
