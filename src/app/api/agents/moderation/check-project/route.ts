@@ -2,8 +2,9 @@ import { NextResponse } from 'next/server'
 import { auth } from '@clerk/nextjs/server'
 import { Type } from '@google/genai'
 import { askAIForJson } from '@/lib/agents/askAI'
-import { photoPart } from '@/lib/agents/photoPart'
+import { loadPhotos, PHOTO_NOT_CHECKED } from '@/lib/agents/loadPhotos'
 import { logAgentAction } from '@/lib/agents/logAgentAction'
+import { MAX_PHOTOS } from '@/lib/photos'
 import { createAdminClient } from '@/lib/supabase/admin'
 
 export const maxDuration = 60
@@ -36,9 +37,15 @@ export async function POST(req: Request) {
   }
 
   try {
-    const imageParts = (
-      await Promise.all((Array.isArray(photos) ? photos : []).slice(0, 6).map(photoPart))
-    ).filter((p): p is { inlineData: { mimeType: string; data: string } } => p !== null)
+    if ((photos ?? []).length > MAX_PHOTOS) {
+      parsed.reason = `Projects can have up to ${MAX_PHOTOS} photos.`
+      throw new Error('Too many photos')
+    }
+    const imageParts = await loadPhotos(photos ?? [])
+    if (!imageParts) {
+      parsed.reason = PHOTO_NOT_CHECKED
+      throw new Error(PHOTO_NOT_CHECKED)
+    }
 
     const prompt = `You are a content reviewer for Merqt, a public professional reputation network in Nigeria. A member has posted a completed project to their portfolio - this is proof-of-work content, publicly visible on their profile.
 
@@ -84,10 +91,23 @@ Respond with:
     console.error('Project moderation check failed, defaulting to flagged:', err)
   }
 
-  const { error: saveError } = await admin.from('projects').update({
+  // They may have edited it while it was being checked. Then this result is for
+  // something else, and the edit waits for review.
+  const { data: current } = await admin
+    .from('projects').select('title, description, photos').eq('id', project.id).maybeSingle()
+  if (JSON.stringify([current?.title, current?.description, current?.photos]) !== JSON.stringify([title, description, photos])) {
+    return NextResponse.json({ error: 'This project changed while it was being checked' }, { status: 409 })
+  }
+
+  let save = admin.from('projects').update({
     moderation_status: parsed.verdict,
     moderation_reason: parsed.verdict === 'approved' ? null : parsed.reason || 'Flagged for a closer look.',
   }).eq('id', project.id)
+  // Approve only these exact photos, even if they change at this very moment.
+  if (parsed.verdict === 'approved') {
+    save = photos ? save.eq('photos', `{${photos.map((p: string) => JSON.stringify(p)).join(',')}}`) : save.is('photos', null)
+  }
+  const { error: saveError } = await save
   if (saveError) {
     console.error('Could not save project moderation result:', saveError)
     return NextResponse.json({ error: 'Could not save the check' }, { status: 500 })

@@ -11,6 +11,8 @@ import { TradeSelect } from '@/components/shared/TradeSelect'
 import { PlaceFields, ServiceAreas } from '@/components/shared/PlaceFields'
 import { IDENTITY_FILE_TYPES, IDENTITY_MAX_BYTES } from '@/lib/identityDocuments'
 import { resolveActiveSellerId, setStoredActiveSellerId } from '@/lib/activeSeller'
+import { PhotoThumbs } from '@/components/shared/PhotoThumbs'
+import { MAX_PHOTOS } from '@/lib/photos'
 import { Button } from '@/components/ui/Button'
 import { Card } from '@/components/ui/Card'
 import { MetricCard } from '@/components/ui/Stat'
@@ -805,26 +807,21 @@ export default function DashboardPage() {
                 <CldUploadWidget
                   uploadPreset="merqt_products"
                   onSuccess={(result: any) => {
-                    setImages((prev) => [...prev, result.info.secure_url])
+                    setImages((prev) => [...prev, result.info.secure_url].slice(0, MAX_PHOTOS))
                   }}
                 >
                   {({ open }) => (
                     <button
                       type="button"
                       onClick={() => open()}
-                      className="w-full py-2 rounded border border-dashed border-merqt-indigo text-merqt-indigo text-sm font-semibold"
+                      disabled={images.length >= MAX_PHOTOS}
+                      className="w-full py-2 rounded border border-dashed border-merqt-indigo text-merqt-indigo text-sm font-semibold disabled:opacity-60"
                     >
-                      + Upload photo
+                      {images.length >= MAX_PHOTOS ? `${MAX_PHOTOS} photos is the most you can add` : '+ Upload photo'}
                     </button>
                   )}
                 </CldUploadWidget>
-                {images.length > 0 && (
-                  <div className="flex gap-2 mt-2 flex-wrap">
-                    {images.map((url, i) => (
-                      <img key={i} src={url} alt="" className="w-14 h-14 object-cover rounded border border-merqt-border" />
-                    ))}
-                  </div>
-                )}
+                <PhotoThumbs urls={images} onRemove={(i) => setImages((prev) => prev.filter((_, n) => n !== i))} />
               </div>
 
               {type === 'physical' ? (

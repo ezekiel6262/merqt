@@ -11,6 +11,8 @@ import { useSupabaseClient } from '@/lib/supabase/client'
 import { ensureUserRow } from '@/lib/ensureUser'
 import { signInUrl } from '@/lib/returnTo'
 import { locationLabel } from '@/lib/places'
+import { PhotoThumbs } from '@/components/shared/PhotoThumbs'
+import { MAX_PHOTOS } from '@/lib/photos'
 import { Button } from '@/components/ui/Button'
 import { Avatar } from '@/components/ui/Avatar'
 
@@ -497,21 +499,14 @@ export function UserProfileClient({
                     />
                   </div>
 
-                  <CldUploadWidget uploadPreset="merqt_products" onSuccess={(result: any) => setProjectPhotos((prev) => [...prev, result.info.secure_url])}>
+                  <CldUploadWidget uploadPreset="merqt_products" onSuccess={(result: any) => setProjectPhotos((prev) => [...prev, result.info.secure_url].slice(0, MAX_PHOTOS))}>
                     {({ open }) => (
-                      <button type="button" onClick={() => open()} className="w-full py-2 rounded border border-dashed border-merqt-indigo text-merqt-indigo text-sm font-semibold">
-                        + Add photo
+                      <button type="button" onClick={() => open()} disabled={projectPhotos.length >= MAX_PHOTOS} className="w-full py-2 rounded border border-dashed border-merqt-indigo text-merqt-indigo text-sm font-semibold disabled:opacity-60">
+                        {projectPhotos.length >= MAX_PHOTOS ? `${MAX_PHOTOS} photos is the most you can add` : '+ Add photo'}
                       </button>
                     )}
                   </CldUploadWidget>
-                  {projectPhotos.length > 0 && (
-                    <div className="flex gap-2 flex-wrap">
-                      {projectPhotos.map((url) => (
-                        // eslint-disable-next-line @next/next/no-img-element
-                        <img key={url} src={url} alt="" className="w-14 h-14 object-cover rounded border border-merqt-border" />
-                      ))}
-                    </div>
-                  )}
+                  <PhotoThumbs urls={projectPhotos} onRemove={(i) => setProjectPhotos((prev) => prev.filter((_, n) => n !== i))} />
 
                   {linkableOrders.length > 0 && (
                     <div>

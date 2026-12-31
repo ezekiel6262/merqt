@@ -2,8 +2,9 @@ import { NextResponse } from 'next/server'
 import { auth } from '@clerk/nextjs/server'
 import { Type } from '@google/genai'
 import { askAIForJson } from '@/lib/agents/askAI'
-import { photoPart } from '@/lib/agents/photoPart'
+import { loadPhotos, PHOTO_NOT_CHECKED } from '@/lib/agents/loadPhotos'
 import { logAgentAction } from '@/lib/agents/logAgentAction'
+import { isMerqtPhoto, MAX_PHOTOS } from '@/lib/photos'
 import { createAdminClient } from '@/lib/supabase/admin'
 
 export const maxDuration = 60
@@ -18,6 +19,10 @@ export async function POST(req: Request) {
   const name = typeof body.name === 'string' ? body.name.trim() : ''
   const description = typeof body.description === 'string' ? body.description.trim() : ''
   const images: string[] = (Array.isArray(body.images) ? body.images : []).filter((i: unknown) => typeof i === 'string')
+  if (images.length > MAX_PHOTOS) return NextResponse.json({ error: `Add up to ${MAX_PHOTOS} photos` }, { status: 400 })
+  if (!images.every(isMerqtPhoto)) {
+    return NextResponse.json({ error: 'One of the photos was not uploaded properly. Remove it and add it again.' }, { status: 400 })
+  }
   const price = Number(body.price)
   if (!name) return NextResponse.json({ error: 'Give your listing a name' }, { status: 400 })
   if (body.price === null || body.price === '' || !Number.isFinite(price) || price < 0) {
@@ -54,9 +59,11 @@ export async function POST(req: Request) {
   }
 
   try {
-    const imageParts = (
-      await Promise.all(images.slice(0, 6).map(photoPart))
-    ).filter((p): p is { inlineData: { mimeType: string; data: string } } => p !== null)
+    const imageParts = await loadPhotos(images)
+    if (!imageParts) {
+      parsed.reason = PHOTO_NOT_CHECKED
+      throw new Error(PHOTO_NOT_CHECKED)
+    }
 
     const prompt = `You are a content reviewer for Merqt, a public trade marketplace in Nigeria. A seller has submitted a new listing. You are checking two SEPARATE, INDEPENDENT things - do not mix them up.
 
