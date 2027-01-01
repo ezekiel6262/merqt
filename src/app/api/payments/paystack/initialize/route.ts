@@ -19,7 +19,7 @@ export async function POST(req: Request) {
 
   const { data: order } = await admin
     .from('orders')
-    .select('id, buyer_id, product_id, total_amount, payment_method, payment_status, status')
+    .select('id, buyer_id, product_id, total_amount, currency, payment_method, payment_status, status')
     .eq('id', orderId)
     .eq('buyer_id', buyerUser.id)
     .single()
@@ -27,6 +27,9 @@ export async function POST(req: Request) {
   if (!order) return NextResponse.json({ error: 'Not found' }, { status: 404 })
   if (order.payment_method !== 'platform') {
     return NextResponse.json({ error: 'This order is not set up for escrow payment' }, { status: 400 })
+  }
+  if (order.currency !== 'NGN') {
+    return NextResponse.json({ error: 'Paying through Merqt is only available in naira' }, { status: 400 })
   }
   if (order.payment_status === 'paid' || order.payment_status === 'released') {
     return NextResponse.json({ error: 'This order has already been paid' }, { status: 400 })

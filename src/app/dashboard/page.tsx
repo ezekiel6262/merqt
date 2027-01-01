@@ -4,7 +4,9 @@ import { useState, useEffect } from 'react'
 import { useUser } from '@clerk/nextjs'
 import { useSupabaseClient } from '@/lib/supabase/client'
 import Link from 'next/link'
-import { formatNaira } from '@/lib/format'
+import { currencySign, formatMoney, formatNaira } from '@/lib/format'
+import { DEFAULT_COUNTRY, DEFAULT_CURRENCY, currencyOf } from '@/lib/countries'
+import { CurrencySelect } from '@/components/shared/CurrencySelect'
 import { ONLINE_PAYMENTS } from '@/lib/payments'
 import { ESCROW_FEE_LABEL, escrowFee, sellerShare } from '@/lib/fees'
 import { makeSlug } from '@/lib/slug'
@@ -54,6 +56,8 @@ export default function DashboardPage() {
   const [bizBio, setBizBio] = useState('')
   const [bizCategory, setBizCategory] = useState('')
   const [bizTrade, setBizTrade] = useState<string | null>(null)
+  const [bizCountry, setBizCountry] = useState(DEFAULT_COUNTRY)
+  const [bizCurrency, setBizCurrency] = useState(DEFAULT_CURRENCY)
   const [bizState, setBizState] = useState('')
   const [bizArea, setBizArea] = useState('')
   const [bizServiceAreas, setBizServiceAreas] = useState<string[]>([])
@@ -86,6 +90,16 @@ export default function DashboardPage() {
     setBizError('')
     setBizSaved(false)
     try {
+      const moved = bizCountry !== (seller.country ?? DEFAULT_COUNTRY)
+      // Numbers typed without a country code belong to the old country.
+      const numbers: { whatsapp?: string; phone?: string } = {}
+      if (moved) {
+        const { fullNumber } = await import('@/lib/phone')
+        for (const field of ['whatsapp', 'phone'] as const) {
+          const full = fullNumber(seller[field], seller.country)
+          if (full) numbers[field] = `+${full}`
+        }
+      }
       const { error: updateErr } = await supabase
         .from('sellers')
         .update({
@@ -94,12 +108,15 @@ export default function DashboardPage() {
           bio: bizBio.trim() || null,
           category: bizCategory,
           trade: bizTrade,
-          city: placeLabel({ state: bizState, area: bizArea.trim() || undefined }),
-          state: bizState,
+          city: placeLabel({ country: bizCountry, state: bizState.trim(), area: bizArea.trim() || undefined }),
+          country: bizCountry,
+          currency: bizCurrency,
+          state: bizState.trim(),
           area: bizArea.trim() || null,
           service_areas: bizServiceAreas,
+          ...numbers,
           // The map pin belongs to the old address once the business moves.
-          ...(seller.state && (bizState !== seller.state || (seller.area && bizArea.trim() !== seller.area)) && {
+          ...(seller.state && (moved || bizState.trim() !== seller.state || (seller.area && bizArea.trim() !== seller.area)) && {
             latitude: null, longitude: null, address: null,
           }),
         })
@@ -125,6 +142,8 @@ export default function DashboardPage() {
     setBizBio(seller?.bio ?? '')
     setBizCategory(seller?.category ?? '')
     setBizTrade(seller?.trade ?? null)
+    setBizCountry(seller?.country ?? DEFAULT_COUNTRY)
+    setBizCurrency(seller?.currency ?? DEFAULT_CURRENCY)
     setBizState(seller?.state ?? '')
     setBizArea(seller?.area ?? '')
     setBizServiceAreas(seller?.service_areas ?? [])
@@ -186,6 +205,8 @@ export default function DashboardPage() {
       setBizBio(activeSeller.bio ?? '')
       setBizCategory(activeSeller.category ?? '')
       setBizTrade(activeSeller.trade ?? null)
+      setBizCountry(activeSeller.country ?? DEFAULT_COUNTRY)
+      setBizCurrency(activeSeller.currency ?? DEFAULT_CURRENCY)
       setBizState(activeSeller.state ?? '')
       setBizArea(activeSeller.area ?? '')
       setBizServiceAreas(activeSeller.service_areas ?? [])
@@ -234,6 +255,8 @@ export default function DashboardPage() {
     setBizBio(next?.bio ?? '')
     setBizCategory(next?.category ?? '')
     setBizTrade(next?.trade ?? null)
+    setBizCountry(next?.country ?? DEFAULT_COUNTRY)
+    setBizCurrency(next?.currency ?? DEFAULT_CURRENCY)
     setBizState(next?.state ?? '')
     setBizArea(next?.area ?? '')
     setBizServiceAreas(next?.service_areas ?? [])
@@ -520,9 +543,29 @@ export default function DashboardPage() {
               </div>
               <div>
                 <label className="block text-xs font-semibold mb-1">Where you&apos;re based</label>
-                <PlaceFields state={bizState} area={bizArea} onChange={(s, a) => { setBizState(s); setBizArea(a) }} />
+                <PlaceFields
+                  country={bizCountry}
+                  state={bizState}
+                  area={bizArea}
+                  onChange={(next) => {
+                    if (next.country !== bizCountry) {
+                      setBizServiceAreas([])
+                      if (products.length === 0) setBizCurrency(currencyOf(next.country))
+                    }
+                    setBizCountry(next.country); setBizState(next.state); setBizArea(next.area)
+                  }}
+                />
               </div>
-              <ServiceAreas value={bizServiceAreas} onChange={setBizServiceAreas} />
+              <div>
+                <label className="block text-xs font-semibold mb-1">Currency</label>
+                <CurrencySelect value={bizCurrency} onChange={setBizCurrency} disabled={products.length > 0} />
+                {products.length > 0 && (
+                  <p className="text-xs text-merqt-text-muted mt-1">
+                    To change currency, delete your listings first. That way no price changes meaning.
+                  </p>
+                )}
+              </div>
+              <ServiceAreas country={bizCountry} value={bizServiceAreas} onChange={setBizServiceAreas} />
               <div>
                 <label className="block text-xs font-semibold mb-1">Bio</label>
                 <textarea
@@ -543,12 +586,14 @@ export default function DashboardPage() {
                   size="sm"
                   disabled={
                     bizSaving ||
-                    !bizName.trim() || !bizCategory || !bizState ||
+                    !bizName.trim() || !bizCategory || !bizState.trim() ||
                     (bizName === seller.business_name &&
                       bizSlug === seller.slug &&
                       bizBio === (seller.bio ?? '') &&
                       bizCategory === seller.category &&
                       bizTrade === (seller.trade ?? null) &&
+                      bizCountry === (seller.country ?? DEFAULT_COUNTRY) &&
+                      bizCurrency === (seller.currency ?? DEFAULT_CURRENCY) &&
                       bizState === (seller.state ?? '') &&
                       bizArea === (seller.area ?? '') &&
                       bizServiceAreas.join('|') === (seller.service_areas ?? []).join('|'))
@@ -792,11 +837,11 @@ export default function DashboardPage() {
                   placeholder={type === 'physical' ? 'e.g. 6-yard Ankara print' : 'e.g. Fabric styling consultation'} />
               </div>
               <div>
-                <label className="block text-sm font-semibold mb-1">Price (Naira)</label>
+                <label className="block text-sm font-semibold mb-1">Price ({currencySign(seller.currency)})</label>
                 <input className="w-full border border-merqt-border rounded px-3 py-2 text-sm outline-none focus:border-merqt-indigo"
                   value={price} onChange={(e) => setPrice(e.target.value)}
                   placeholder="4500" type="number" />
-                {ONLINE_PAYMENTS && type === 'physical' && (
+                {ONLINE_PAYMENTS && seller.currency === 'NGN' && type === 'physical' && (
                   <p className="text-xs text-merqt-text-muted mt-1">
                     {Number(price) > 0
                       ? `If a client pays through Merqt, you receive ${formatNaira(sellerShare(Number(price), escrowFee(Number(price))))} after the ${ESCROW_FEE_LABEL} fee.`
@@ -877,7 +922,7 @@ export default function DashboardPage() {
                       {p.type}{p.negotiable ? ' · offers allowed' : ''}
                     </p>
                   </div>
-                  <p className="font-mono text-sm font-semibold text-merqt-indigo">{formatNaira(p.price)}</p>
+                  <p className="font-mono text-sm font-semibold text-merqt-indigo">{formatMoney(p.price, seller.currency)}</p>
                 </div>
                 {(p.moderation_status === 'flagged' || p.moderation_status === 'rejected') && p.moderation_reason && (
                   <p className="text-xs text-merqt-ochre-dark mt-1">{p.moderation_reason}</p>

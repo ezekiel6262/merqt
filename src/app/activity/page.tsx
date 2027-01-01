@@ -9,7 +9,7 @@ import { CldUploadWidget } from 'next-cloudinary'
 import { useSupabaseClient } from '@/lib/supabase/client'
 import { ensureUserRow } from '@/lib/ensureUser'
 import { openConversation } from '@/lib/conversations'
-import { formatNaira } from '@/lib/format'
+import { formatMoney, formatNaira } from '@/lib/format'
 import { ONLINE_PAYMENTS } from '@/lib/payments'
 import { Button } from '@/components/ui/Button'
 import { Card } from '@/components/ui/Card'
@@ -85,7 +85,7 @@ function ActivityInner() {
 
     const { data: offerRows } = await supabase
       .from('offers')
-      .select('*, product:products(name, price), seller:sellers(business_name, slug)')
+      .select('*, product:products(name, price), seller:sellers(business_name, slug, currency)')
       .eq('buyer_id', userRow.id)
       .order('created_at', { ascending: false })
 
@@ -441,11 +441,11 @@ function ActivityInner() {
                         <div>
                           <p className="font-semibold text-sm">{o.product?.name}</p>
                           <p className="text-xs text-merqt-text-muted mb-1.5">
-                            {o.seller?.business_name} · listed at {formatNaira(o.product?.price ?? 0)}
+                            {o.seller?.business_name} · listed at {formatMoney(o.product?.price ?? 0, o.seller?.currency)}
                           </p>
                           <StatusPill label={o.status} />
                         </div>
-                        <p className="font-mono text-sm font-semibold text-merqt-indigo">{formatNaira(o.amount)}</p>
+                        <p className="font-mono text-sm font-semibold text-merqt-indigo">{formatMoney(o.amount, o.seller?.currency)}</p>
                       </div>
                       {o.status === 'accepted' && !o.resulting_order_id && (
                         <a href={`/order/${o.product_id}?offer=${o.id}`}>
@@ -481,7 +481,7 @@ function ActivityInner() {
                         <p className="text-xs text-merqt-text-muted mb-1.5">{o.seller?.business_name}</p>
                         <StatusPill label={o.status} cancelled={isCancelled} />
                       </div>
-                      <p className="font-mono text-sm font-semibold text-merqt-indigo">{formatNaira(o.total_amount)}</p>
+                      <p className="font-mono text-sm font-semibold text-merqt-indigo">{formatMoney(o.total_amount, o.currency)}</p>
                     </div>
 
                     {isCancelled && o.cancel_reason && (

@@ -65,7 +65,7 @@ export async function POST(req: Request) {
       throw new Error(PHOTO_NOT_CHECKED)
     }
 
-    const prompt = `You are a content reviewer for Merqt, a public trade marketplace in Nigeria. A seller has submitted a new listing. You are checking two SEPARATE, INDEPENDENT things - do not mix them up.
+    const prompt = `You are a content reviewer for Merqt, a public trade marketplace used in Nigeria and other countries. A seller has submitted a new listing. You are checking two SEPARATE, INDEPENDENT things - do not mix them up.
 
 Listing name: "${name}"
 Category: "${category ?? 'unspecified'}"

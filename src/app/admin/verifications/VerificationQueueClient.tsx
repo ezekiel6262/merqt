@@ -92,7 +92,7 @@ export function VerificationQueueClient({ initialSubmissions }: { initialSubmiss
                     Approve personal ID
                   </Button>
                   <Button variant="primary" className="flex-1" disabled={busyId === s.id} onClick={() => decide(s.id, 'approve', { registered: true })}>
-                    Approve CAC document
+                    Approve registration document
                   </Button>
                   <Button variant="ghost" className="flex-1" disabled={busyId === s.id} onClick={() => setRejectingId(s.id)}>
                     Reject

@@ -3,6 +3,7 @@ import { notFound } from 'next/navigation'
 import { createClient } from '@/lib/supabase/server'
 import { PUBLIC_SELLER_COLUMNS } from '@/lib/sellerColumns'
 import { businessMetadata } from '@/lib/share'
+import { fullNumber } from '@/lib/phone'
 import { computeExtendedBadgeSignals } from '@/lib/sellerStats'
 import { Card } from '@/components/ui/Card'
 import { ProfileClient } from './ProfileClient'
@@ -58,5 +59,5 @@ export default async function ProfilePage({
 
   const badgeSignals = await computeExtendedBadgeSignals(seller.id)
 
-  return <ProfileClient seller={seller} reviews={reviews ?? []} businessPosts={businessPosts ?? []} badgeSignals={badgeSignals} />
+  return <ProfileClient seller={seller} whatsappNumber={fullNumber(seller.whatsapp, seller.country)} reviews={reviews ?? []} businessPosts={businessPosts ?? []} badgeSignals={badgeSignals} />
 }

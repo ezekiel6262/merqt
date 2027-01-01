@@ -11,9 +11,12 @@ import { returnPath } from '@/lib/returnTo'
 import { makeSlug } from '@/lib/slug'
 import { setStoredActiveSellerId } from '@/lib/activeSeller'
 import { getInitials } from '@/lib/format'
+import { DEFAULT_COUNTRY, countryName, currencyOf, phoneExample } from '@/lib/countries'
+import { useVisitorCountry } from '@/lib/useVisitorCountry'
 import { placeLabel } from '@/lib/places'
 import { TradeSelect } from '@/components/shared/TradeSelect'
 import { PlaceFields, ServiceAreas } from '@/components/shared/PlaceFields'
+import { CurrencySelect } from '@/components/shared/CurrencySelect'
 import { Button } from '@/components/ui/Button'
 import { Card } from '@/components/ui/Card'
 import { StepDots } from '@/components/ui/StepDots'
@@ -30,6 +33,8 @@ type Draft = {
   logoUrl: string
   category: string
   trade: string | null
+  country: string
+  currency: string
   state: string
   area: string
   serviceAreas: string[]
@@ -53,10 +58,15 @@ export default function OnboardingPage() {
   const [logoUrl, setLogoUrl] = useState('')
   const [category, setCategory] = useState('')
   const [trade, setTrade] = useState<string | null>(null)
+  const [chosenCountry, setCountry] = useState('')
+  const [chosenCurrency, setCurrency] = useState('')
+  const visitorCountry = useVisitorCountry()
+  const country = chosenCountry || visitorCountry || DEFAULT_COUNTRY
+  const currency = chosenCurrency || currencyOf(country)
   const [state, setState] = useState('')
   const [area, setArea] = useState('')
   const [serviceAreas, setServiceAreas] = useState<string[]>([])
-  const city = state && placeLabel({ state, area: area.trim() || undefined })
+  const city = state.trim() && placeLabel({ country, state: state.trim(), area: area.trim() || undefined })
   const [location, setLocation] = useState<BusinessLocation>(EMPTY_LOCATION)
   const [phone, setPhone] = useState('')
   const [noPhysicalOffice, setNoPhysicalOffice] = useState(false)
@@ -74,6 +84,9 @@ export default function OnboardingPage() {
       if (draft.logoUrl) setLogoUrl(draft.logoUrl)
       if (draft.category) setCategory(draft.category)
       if (draft.trade) setTrade(draft.trade)
+      // Drafts from before other countries existed are Nigerian.
+      if (draft.country || draft.state) setCountry(draft.country || DEFAULT_COUNTRY)
+      if (draft.currency) setCurrency(draft.currency)
       if (draft.state) setState(draft.state)
       if (draft.area) setArea(draft.area)
       if (Array.isArray(draft.serviceAreas)) setServiceAreas(draft.serviceAreas)
@@ -90,13 +103,13 @@ export default function OnboardingPage() {
   }, [])
 
   useEffect(() => {
-    const draft: Draft = { step, businessName, logoUrl, category, trade, state, area, serviceAreas, location, phone, noPhysicalOffice, bio, whatsapp }
+    const draft: Draft = { step, businessName, logoUrl, category, trade, country: chosenCountry, currency: chosenCurrency, state, area, serviceAreas, location, phone, noPhysicalOffice, bio, whatsapp }
     try {
       localStorage.setItem(DRAFT_KEY, JSON.stringify(draft))
     } catch {
       // storage unavailable (private browsing etc.) - progress just won't survive a refresh
     }
-  }, [step, businessName, logoUrl, category, trade, state, area, serviceAreas, location, phone, noPhysicalOffice, bio, whatsapp])
+  }, [step, businessName, logoUrl, category, trade, chosenCountry, chosenCurrency, state, area, serviceAreas, location, phone, noPhysicalOffice, bio, whatsapp])
 
   useEffect(() => {
     async function checkLimit() {
@@ -123,6 +136,21 @@ export default function OnboardingPage() {
     router.push(returnPath() ?? '/discover')
   }
 
+  // Saved with the country code, so they still work from anywhere.
+  async function checkNumbers() {
+    setError('')
+    const { fullNumber } = await import('@/lib/phone')
+    const chat = fullNumber(whatsapp, country)
+    if (whatsapp.trim() && !chat) {
+      setError(`That WhatsApp number doesn't look right for ${countryName(country)}. Include the country code, like ${phoneExample(country)}.`)
+      return
+    }
+    const call = fullNumber(phone, country)
+    if (chat) setWhatsapp(`+${chat}`)
+    if (call) setPhone(`+${call}`)
+    setStep(3)
+  }
+
   async function handleSubmit() {
     if (!user) return
     setLoading(true)
@@ -141,7 +169,9 @@ export default function OnboardingPage() {
         category,
         trade,
         city,
-        state,
+        country,
+        currency,
+        state: state.trim(),
         area: area.trim() || null,
         service_areas: serviceAreas,
         whatsapp: whatsapp || null,
@@ -274,11 +304,25 @@ export default function OnboardingPage() {
 
             <div>
               <label className="block text-sm font-semibold mb-1">Where are you based?</label>
-              <PlaceFields state={state} area={area} onChange={(s, a) => { setState(s); setArea(a) }} />
+              <PlaceFields
+                country={country}
+                state={state}
+                area={area}
+                onChange={(next) => {
+                  if (next.country !== country) { setServiceAreas([]); setCurrency(''); setLocation(EMPTY_LOCATION) }
+                  setCountry(next.country); setState(next.state); setArea(next.area)
+                }}
+              />
               <p className="text-xs text-merqt-text-muted mt-1">Pick a suggestion or type your own. Adding your area helps people near you find you.</p>
             </div>
 
-            <ServiceAreas value={serviceAreas} onChange={setServiceAreas} />
+            <div>
+              <label className="block text-sm font-semibold mb-1">What currency do you charge in?</label>
+              <CurrencySelect value={currency} onChange={(next) => { setCountry(country); setCurrency(next) }} />
+              <p className="text-xs text-merqt-text-muted mt-1">All your prices show in this currency. You can&apos;t change it while you have listings.</p>
+            </div>
+
+            <ServiceAreas country={country} value={serviceAreas} onChange={(next) => { setCountry(country); setServiceAreas(next) }} />
 
             <Button variant="primary" size="lg" className="w-full" disabled={!basicsValid} onClick={() => setStep(1)}>
               Continue
@@ -307,7 +351,7 @@ export default function OnboardingPage() {
                 <p className="text-sm text-merqt-text-muted mb-3">
                   Have an office, shop or workshop? Add it so customers can get directions. You can also do this later.
                 </p>
-                <LocationPicker value={location} onChange={setLocation} near={city} suggestion={businessName} />
+                <LocationPicker value={location} onChange={setLocation} near={city} country={country} suggestion={businessName} />
               </div>
             )}
 
@@ -328,7 +372,7 @@ export default function OnboardingPage() {
                 className="w-full border border-merqt-border rounded px-3 py-2 text-sm outline-none focus:border-merqt-indigo"
                 value={phone}
                 onChange={(e) => setPhone(e.target.value)}
-                placeholder="+234 800 000 0000"
+                placeholder={phoneExample(country)}
               />
             </div>
 
@@ -353,13 +397,14 @@ export default function OnboardingPage() {
                 className="w-full border border-merqt-border rounded px-3 py-2 text-sm outline-none focus:border-merqt-indigo"
                 value={whatsapp}
                 onChange={(e) => setWhatsapp(e.target.value)}
-                placeholder="+234 800 000 0000"
+                placeholder={phoneExample(country)}
               />
             </div>
 
+            {error && <p role="alert" className="text-sm text-merqt-ochre-dark">{error}</p>}
             <div className="flex gap-2.5">
               <Button variant="ghost" size="lg" onClick={() => setStep(1)}>Back</Button>
-              <Button variant="primary" size="lg" className="flex-1" onClick={() => setStep(3)}>Continue</Button>
+              <Button variant="primary" size="lg" className="flex-1" onClick={checkNumbers}>Continue</Button>
             </div>
           </Card>
         )}
@@ -388,6 +433,10 @@ export default function OnboardingPage() {
                 <span className="max-w-[260px] text-right">
                   {noPhysicalOffice ? 'No physical office' : location.address || (location.lat != null ? 'Pinned on the map' : 'Not provided')}
                 </span>
+              </div>
+              <div className="flex justify-between">
+                <span className="text-merqt-text-muted">Prices in</span>
+                <span>{currency}</span>
               </div>
               <div className="flex justify-between">
                 <span className="text-merqt-text-muted">Phone</span>

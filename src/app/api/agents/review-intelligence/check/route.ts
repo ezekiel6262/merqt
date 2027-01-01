@@ -35,7 +35,7 @@ export async function POST(req: Request) {
   let reason = ''
 
   try {
-    const prompt = `You are a review-quality reviewer for Merqt, a trade marketplace in Nigeria. A buyer left this review for a completed order:
+    const prompt = `You are a review-quality reviewer for Merqt, a trade marketplace used in Nigeria and other countries. A buyer left this review for a completed order:
 
 Star rating: ${rating} out of 5
 Review text: "${body || '(no text)'}"

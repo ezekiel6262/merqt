@@ -23,7 +23,7 @@ const plexMono = IBM_Plex_Mono({
 })
 
 const title = 'Merqt: where independent businesses get found'
-const description = 'Find plumbers, chefs, cleaners, food sellers and other independent businesses near you, anywhere in Nigeria.'
+const description = 'Find plumbers, chefs, cleaners, food sellers and other independent businesses near you.'
 
 export const metadata: Metadata = {
   metadataBase: new URL('https://merqt.com'),

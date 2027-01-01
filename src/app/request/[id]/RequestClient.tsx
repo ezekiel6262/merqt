@@ -4,7 +4,7 @@
 import { useEffect, useState } from 'react'
 import { useUser } from '@clerk/nextjs'
 import { useSupabaseClient } from '@/lib/supabase/client'
-import { formatNaira } from '@/lib/format'
+import { currencySign, formatMoney } from '@/lib/format'
 import { SignInLink } from '@/components/shared/SignInLink'
 import { Button } from '@/components/ui/Button'
 import { Card } from '@/components/ui/Card'
@@ -150,7 +150,7 @@ export function RequestClient({ service, seller }: { service: any; seller: any }
             <label className="block text-xs text-merqt-text-muted mb-1.5">Budget (optional)</label>
             <input className="w-full border border-merqt-border rounded px-3 py-2.5 text-sm outline-none focus:border-merqt-indigo mb-5"
               value={budget} onChange={(e) => setBudget(e.target.value)}
-              placeholder="e.g. ₦20,000" type="number" />
+              placeholder={`Amount in ${currencySign(seller.currency)}`} type="number" />
 
             <Button variant="primary" size="lg" className="w-full" disabled={!canSend} onClick={() => setStep(1)}>
               Continue
@@ -167,7 +167,7 @@ export function RequestClient({ service, seller }: { service: any; seller: any }
               <div className="flex justify-between"><span className="text-merqt-text-muted">Details</span><span className="max-w-[260px] text-right">{description}</span></div>
               <div className="flex justify-between"><span className="text-merqt-text-muted">Timeframe</span><span>{preferredDate || 'Not specified'}</span></div>
               <div className="flex justify-between"><span className="text-merqt-text-muted">Location</span><span>{location || 'Not specified'}</span></div>
-              <div className="flex justify-between"><span className="text-merqt-text-muted">Budget</span><span>{budget ? formatNaira(Number(budget)) : 'Not specified'}</span></div>
+              <div className="flex justify-between"><span className="text-merqt-text-muted">Budget</span><span>{budget ? formatMoney(budget, seller.currency) : 'Not specified'}</span></div>
             </div>
             {error && <p className="text-sm text-merqt-ochre-dark mb-2.5">{error}</p>}
             <div className="flex gap-2.5">

@@ -47,7 +47,7 @@ export async function POST(req: Request) {
       throw new Error(PHOTO_NOT_CHECKED)
     }
 
-    const prompt = `You are a content reviewer for Merqt, a public professional reputation network in Nigeria. A member has posted a completed project to their portfolio - this is proof-of-work content, publicly visible on their profile.
+    const prompt = `You are a content reviewer for Merqt, a public professional reputation network used in Nigeria and other countries. A member has posted a completed project to their portfolio - this is proof-of-work content, publicly visible on their profile.
 
 Project title: "${title}"
 Description: "${description ?? ''}"

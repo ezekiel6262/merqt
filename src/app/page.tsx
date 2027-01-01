@@ -54,7 +54,7 @@ export default function Home() {
         .select('*, author:users(name, avatar_url, slug), seller:sellers(business_name, slug, logo_url, category), original:posts!repost_of_post_id(*, author:users(name, avatar_url, slug), seller:sellers(business_name, slug, logo_url, category))')
         .order('created_at', { ascending: false }).limit(20),
       supabase.from('sellers').select(PUBLIC_SELLER_COLUMNS).eq('is_personal_shim', false).is('deactivated_at', null).order('rating', { ascending: false }).limit(4),
-      supabase.from('sellers').select('id, business_name, slug, logo_url, category, trade, city, state, area, service_areas, rating, order_count, latitude, longitude')
+      supabase.from('sellers').select('id, business_name, slug, logo_url, category, trade, city, country, state, area, service_areas, rating, order_count, latitude, longitude')
         .eq('is_personal_shim', false).is('deactivated_at', null).not('state', 'is', null).limit(100),
     ])
     setPostCandidates(postRows ?? [])

@@ -32,7 +32,7 @@ export async function POST(req: Request) {
   let category = 'other'
   let suggestedAction = ''
   try {
-    const prompt = `A buyer on Merqt (a Nigerian trade marketplace) reported a problem with an order. Categorize it and suggest one short next step for the seller.
+    const prompt = `A buyer on Merqt (a trade marketplace used in Nigeria and other countries) reported a problem with an order. Categorize it and suggest one short next step for the seller.
 
 Order type: ${order.is_service ? 'service request' : 'product order'}
 Buyer's reported problem: "${reason}"

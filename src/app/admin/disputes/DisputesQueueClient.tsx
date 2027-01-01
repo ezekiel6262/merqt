@@ -2,7 +2,7 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 
 import { useState } from 'react'
-import { formatNaira } from '@/lib/format'
+import { formatMoney } from '@/lib/format'
 import { DISPUTE_CATEGORY_LABEL } from '@/lib/disputes'
 import { Button } from '@/components/ui/Button'
 import { Card } from '@/components/ui/Card'
@@ -43,7 +43,7 @@ export function DisputesQueueClient({ initialDisputes }: { initialDisputes: any[
                     {d.buyer?.name || 'A client'} vs {d.seller?.business_name}
                   </p>
                 </div>
-                <p className="font-mono text-sm font-semibold text-merqt-indigo">{formatNaira(d.total_amount)}</p>
+                <p className="font-mono text-sm font-semibold text-merqt-indigo">{formatMoney(d.total_amount, d.currency)}</p>
               </div>
 
               <div className="flex items-center gap-1.5 mb-1.5">

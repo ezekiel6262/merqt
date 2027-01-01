@@ -1,3 +1,4 @@
+import { DEFAULT_COUNTRY, countryName } from './countries'
 import { haversineKm } from './geo'
 
 type Point = { lat: number; lng: number }
@@ -58,21 +59,67 @@ export const PLACES: Record<string, Record<string, [number, number]>> = {
   Zamfara: { Gusau: [12.17, 6.66], 'Kaura Namoda': [12.59, 6.59], 'Talata Mafara': [12.57, 6.07] },
 }
 
-export const NATIONWIDE = 'Nigeria'
+// Outside Nigeria people type their city. These are suggestions, and rough
+// centres for "near me". Any other city works too.
+export const CITIES: Record<string, Record<string, [number, number]>> = {
+  GH: { Accra: [5.6, -0.19], Kumasi: [6.69, -1.62], Tema: [5.67, -0.02], Takoradi: [4.9, -1.76], Tamale: [9.4, -0.84], 'Cape Coast': [5.1, -1.25] },
+  KE: { Nairobi: [-1.29, 36.82], Mombasa: [-4.04, 39.67], Kisumu: [-0.09, 34.77], Nakuru: [-0.3, 36.08], Eldoret: [0.51, 35.27] },
+  ZA: { Johannesburg: [-26.2, 28.05], 'Cape Town': [-33.92, 18.42], Durban: [-29.86, 31.02], Pretoria: [-25.75, 28.19], Gqeberha: [-33.96, 25.6] },
+  UG: { Kampala: [0.35, 32.58], Entebbe: [0.05, 32.46], Mbarara: [-0.61, 30.66], Gulu: [2.77, 32.3] },
+  TZ: { 'Dar es Salaam': [-6.79, 39.21], Arusha: [-3.39, 36.68], Mwanza: [-2.52, 32.9], Dodoma: [-6.16, 35.75] },
+  RW: { Kigali: [-1.94, 30.06] },
+  CM: { Douala: [4.05, 9.7], Yaoundé: [3.85, 11.5], Bamenda: [5.96, 10.15] },
+  BJ: { Cotonou: [6.37, 2.42], 'Porto-Novo': [6.5, 2.63] },
+  TG: { Lomé: [6.13, 1.22] },
+  CI: { Abidjan: [5.35, -4.02], Bouaké: [7.69, -5.03] },
+  SN: { Dakar: [14.72, -17.47], Thiès: [14.79, -16.93] },
+  ET: { 'Addis Ababa': [9.03, 38.74] },
+  EG: { Cairo: [30.04, 31.24], Alexandria: [31.2, 29.92], Giza: [30.01, 31.21] },
+  GB: {
+    London: [51.51, -0.13], Manchester: [53.48, -2.24], Birmingham: [52.48, -1.9], Leeds: [53.8, -1.55], Liverpool: [53.41, -2.98],
+    Glasgow: [55.86, -4.25], Edinburgh: [55.95, -3.19], Cardiff: [51.48, -3.18], Bristol: [51.45, -2.59], Belfast: [54.6, -5.93],
+  },
+  IE: { Dublin: [53.35, -6.26], Cork: [51.9, -8.47], Galway: [53.27, -9.06] },
+  US: {
+    'New York': [40.71, -74.01], Houston: [29.76, -95.37], Atlanta: [33.75, -84.39], Dallas: [32.78, -96.8], Chicago: [41.88, -87.63],
+    'Los Angeles': [34.05, -118.24], 'Washington DC': [38.91, -77.04], Miami: [25.76, -80.19], Philadelphia: [39.95, -75.17],
+  },
+  CA: { Toronto: [43.65, -79.38], Calgary: [51.05, -114.07], Vancouver: [49.28, -123.12], Montréal: [45.5, -73.57], Ottawa: [45.42, -75.7], Winnipeg: [49.9, -97.14] },
+  AE: { Dubai: [25.2, 55.27], 'Abu Dhabi': [24.45, 54.38], Sharjah: [25.35, 55.42] },
+  IN: { Mumbai: [19.08, 72.88], Delhi: [28.61, 77.21], Bengaluru: [12.97, 77.59], Chennai: [13.08, 80.27], Hyderabad: [17.39, 78.49] },
+  AU: { Sydney: [-33.87, 151.21], Melbourne: [-37.81, 144.96], Brisbane: [-27.47, 153.03], Perth: [-31.95, 115.86] },
+}
+
 export const STATES = Object.keys(PLACES)
-export type Where = { state: string; area?: string }
+// Someone who works online or ships abroad.
+export const WORLDWIDE = 'Worldwide'
+// Outside Nigeria, state holds the city. An empty state is the whole country.
+export type Where = { country?: string | null; state: string; area?: string }
 
-const same = (a?: string | null, b?: string | null) => !!a && !!b && a.trim().toLowerCase() === b.trim().toLowerCase()
+const plain = (text: string) => text.normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim().toLowerCase()
+const same = (a?: string | null, b?: string | null) => !!a && !!b && plain(a) === plain(b)
+const isNigeria = (country?: string | null) => (country || DEFAULT_COUNTRY) === DEFAULT_COUNTRY
 
-export const placeLabel = ({ state, area }: Where) => (area ? `${area}, ${state}` : state)
+// "Lekki, Lagos", "Osu, Accra, Ghana" or just "Ghana".
+export function placeLabel({ country, state, area }: Where): string {
+  const nation = isNigeria(country) && state ? '' : countryName(country)
+  return [area, state, nation].filter((part, i, all) => part && part !== all[i - 1]).join(', ')
+}
 
-// A place someone serves is stored as text: "Nigeria", "Lagos" or "Lekki, Lagos".
+// A place someone serves is stored as text inside their own country:
+// "Nigeria", "Lagos" or "Lekki, Lagos".
+export const serviceLabel = ({ state, area }: Where) => (area ? `${area}, ${state}` : state)
 export function parsePlace(label: string): Where {
   const cut = label.lastIndexOf(', ')
   return cut === -1 ? { state: label } : { area: label.slice(0, cut), state: label.slice(cut + 2) }
 }
 
-export function pointFor({ state, area }: Where): Point | null {
+export function pointFor({ country, state, area }: Where): Point | null {
+  if (!isNigeria(country)) {
+    const cities = CITIES[country!] ?? {}
+    const city = Object.keys(cities).find((c) => same(c, state))
+    return city ? { lat: cities[city][0], lng: cities[city][1] } : null
+  }
   const areas = PLACES[state]
   if (!areas) return null
   const known = area ? Object.keys(areas).find((a) => same(a, area)) : Object.keys(areas)[0]
@@ -89,10 +136,17 @@ export function nearestPlace(point: Point): (Where & { distanceKm: number }) | n
       if (!best || distanceKm < best.distanceKm) best = { state, area, distanceKm }
     }
   }
+  for (const country of Object.keys(CITIES)) {
+    for (const [state, [lat, lng]] of Object.entries(CITIES[country])) {
+      const distanceKm = haversineKm(point.lat, point.lng, lat, lng)
+      if (!best || distanceKm < best.distanceKm) best = { country, state, distanceKm }
+    }
+  }
   return best && best.distanceKm <= 40 ? best : null
 }
 
 export type Located = {
+  country?: string | null
   state?: string | null
   area?: string | null
   city?: string | null
@@ -103,12 +157,17 @@ export type Located = {
 }
 
 export function locationLabel(item: Located): string {
-  return item.state ? placeLabel({ state: item.state, area: item.area ?? undefined }) : item.city ?? ''
+  return item.state ? placeLabel({ country: item.country, state: item.state, area: item.area ?? undefined }) : item.city ?? ''
 }
 
+const sameCountry = (item: Located, where: Where) => (item.country || DEFAULT_COUNTRY) === (where.country || DEFAULT_COUNTRY)
+
 export function serves(item: Located, where: Where): boolean {
-  return (item.service_areas ?? []).some((label) => {
-    if (label === NATIONWIDE) return true
+  const areas = item.service_areas ?? []
+  if (areas.includes(WORLDWIDE)) return true
+  if (!sameCountry(item, where)) return false
+  return areas.some((label) => {
+    if (!where.state || label === countryName(item.country)) return true
     const place = parsePlace(label)
     return same(place.state, where.state) && (!place.area || !where.area || same(place.area, where.area))
   })
@@ -121,15 +180,17 @@ export type PlaceMatch = { matches: boolean; distanceKm: number | null; approxim
 // enough, or says it travels there.
 export function matchPlace(item: Located, search: SearchPlace): PlaceMatch {
   const exact = item.latitude != null && item.longitude != null
-  // Without coordinates, only a named area is precise enough to measure from.
+  // Without coordinates, a Nigerian state is too big to measure from, so it
+  // needs an area. Elsewhere the city is precise enough.
   const from = exact
     ? { lat: Number(item.latitude), lng: Number(item.longitude) }
-    : item.state && item.area ? pointFor({ state: item.state, area: item.area }) : null
+    : item.state && (item.area || !isNigeria(item.country)) ? pointFor({ country: item.country, state: item.state, area: item.area ?? undefined }) : null
   const distanceKm = from && search.point ? haversineKm(search.point.lat, search.point.lng, from.lat, from.lng) : null
   const { where } = search
   if (!where && !search.point) return { matches: true, distanceKm: null, approximate: !exact, travels: false }
 
-  const basedThere = !!where && same(item.state, where.state) && (!where.area || same(item.area, where.area))
+  const basedThere = !!where && sameCountry(item, where) && (!where.state || (same(item.state, where.state)
+    && (!where.area || same(item.area, where.area) || (!isNigeria(where.country) && !item.area))))
   const closeEnough = distanceKm !== null && distanceKm <= Math.max(search.radiusKm, item.service_radius_km ?? 0)
   const travels = !basedThere && !closeEnough && !!where && serves(item, where)
   return { matches: basedThere || closeEnough || travels, distanceKm, approximate: !exact, travels }

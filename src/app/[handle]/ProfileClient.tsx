@@ -9,7 +9,7 @@ import { useSupabaseClient } from '@/lib/supabase/client'
 import { ensureUserRow } from '@/lib/ensureUser'
 import { signInUrl } from '@/lib/returnTo'
 import { openConversation } from '@/lib/conversations'
-import { NATIONWIDE } from '@/lib/places'
+import { servedText } from '@/components/shared/PlaceFields'
 import type { PostKind } from '@/lib/businessPosts'
 import { computeTrustBadges, ExtendedBadgeSignals } from '@/lib/badges'
 import { Badge } from '@/components/ui/Badge'
@@ -25,11 +25,13 @@ const STRIPE_BG =
 
 export function ProfileClient({
   seller,
+  whatsappNumber,
   reviews,
   businessPosts,
   badgeSignals,
 }: {
   seller: any
+  whatsappNumber: string | null
   reviews: any[]
   businessPosts: { id: string; kind: string; item: string; quantity: string | null }[]
   badgeSignals: ExtendedBadgeSignals
@@ -91,7 +93,7 @@ export function ProfileClient({
   }
 
   const badges = computeTrustBadges(seller, badgeSignals)
-  const waLink = whatsappChatUrl(seller.whatsapp, 'Hi, I found you on Merqt')
+  const waLink = whatsappNumber && whatsappChatUrl(whatsappNumber, 'Hi, I found you on Merqt')
 
   const starCounts = [5, 4, 3, 2, 1].map((star) => reviews.filter((r) => r.rating === star).length)
   const total = reviews.length || 1
@@ -165,7 +167,7 @@ export function ProfileClient({
 
             {seller.service_areas?.length > 0 && (
               <p className="text-sm text-merqt-text-muted mb-4">
-                <span className="font-semibold text-merqt-text">Serves:</span> {seller.service_areas.map((a: string) => (a === NATIONWIDE ? 'All of Nigeria' : a)).join(' · ')}
+                <span className="font-semibold text-merqt-text">Serves:</span> {seller.service_areas.map((a: string) => servedText(a, seller.country)).join(' · ')}
               </p>
             )}
 
@@ -190,7 +192,7 @@ export function ProfileClient({
             {(seller.address || seller.latitude != null) && (
               <div className="border-t border-merqt-border pt-4 mt-4">
                 <h2 className="text-sm font-semibold mb-1">Location</h2>
-                <LocationMap lat={seller.latitude} lng={seller.longitude} address={seller.address} placeId={seller.google_place_id} city={seller.city} />
+                <LocationMap lat={seller.latitude} lng={seller.longitude} address={seller.address} placeId={seller.google_place_id} city={seller.city} country={seller.country} />
               </div>
             )}
           </div>

@@ -9,6 +9,7 @@ import { useSupabaseClient } from '@/lib/supabase/client'
 import { resolveActiveSellerId } from '@/lib/activeSeller'
 import { signInUrl } from '@/lib/returnTo'
 import { KIND_LABEL, PostKind, openBusinessConversation } from '@/lib/businessPosts'
+import { DEFAULT_COUNTRY, countryName } from '@/lib/countries'
 import { STATES } from '@/lib/places'
 import { matchesText } from '@/lib/trades'
 import { Avatar } from '@/components/ui/Avatar'
@@ -19,8 +20,9 @@ import { Skeleton } from '@/components/ui/Skeleton'
 import { NetworkTabs } from '@/components/shared/NetworkTabs'
 import { SignInLink } from '@/components/shared/SignInLink'
 
+const ANY_COUNTRY = 'any'
 const POST_COLUMNS =
-  'id, seller_id, kind, item, quantity, details, state, active, moderation_status, moderation_reason, created_at, seller:sellers!inner(id, user_id, business_name, slug, logo_url, category, trade, city, verified, deactivated_at)'
+  'id, seller_id, kind, item, quantity, details, country, state, active, moderation_status, moderation_reason, created_at, seller:sellers!inner(id, user_id, business_name, slug, logo_url, category, trade, city, verified, deactivated_at)'
 const FIELD = 'w-full min-w-0 border border-merqt-border rounded px-3 py-2 text-sm bg-merqt-surface outline-none focus:border-merqt-indigo'
 
 export default function BusinessConnectionsPage() {
@@ -61,7 +63,7 @@ export default function BusinessConnectionsPage() {
     const { data: me } = user ? await supabase.from('users').select('id').eq('clerk_id', user.id).maybeSingle() : { data: null }
     if (!me) { setLoading(false); return }
     setUserId(me.id)
-    const { data: sellers } = await supabase.from('sellers').select('id, business_name')
+    const { data: sellers } = await supabase.from('sellers').select('id, business_name, country')
       .eq('user_id', me.id).eq('is_personal_shim', false).is('deactivated_at', null).order('created_at', { ascending: true })
     const mine = sellers ?? []
     setMySellers(mine)
@@ -97,7 +99,7 @@ export default function BusinessConnectionsPage() {
       const res = await fetch('/api/agents/connections/post', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ sellerId, kind, item, quantity, state, details }),
+        body: JSON.stringify({ sellerId, kind, item, quantity, state: state === ANY_COUNTRY ? '' : state, anyCountry: state === ANY_COUNTRY, details }),
       })
       const data = await res.json()
       if (!res.ok) { setError(data.error ?? 'Something went wrong'); return }
@@ -141,6 +143,7 @@ export default function BusinessConnectionsPage() {
     }
   }
 
+  const postingCountry = mySellers.find((s) => s.id === sellerId)?.country ?? DEFAULT_COUNTRY
   const mySellerIds = useMemo(() => new Set(mySellers.map((s) => s.id)), [mySellers])
   const browse = everyone.filter((p) =>
     (!browseKind || p.kind === browseKind) &&
@@ -156,7 +159,7 @@ export default function BusinessConnectionsPage() {
         </div>
         <p className="text-[15px] font-semibold break-words">{post.item}</p>
         <p className="text-xs text-merqt-text-muted mb-2">
-          {[post.quantity, post.state ? `For businesses in or serving ${post.state}` : null].filter(Boolean).join(' · ')}
+          {[post.quantity, post.state ? `For businesses in or serving ${post.state}` : !post.country ? 'Open to any country' : null].filter(Boolean).join(' · ')}
         </p>
         {post.details && <p className="text-sm mb-2.5 break-words">{post.details}</p>}
         <div className="flex items-center gap-2.5 border-t border-merqt-border pt-2.5">
@@ -196,7 +199,7 @@ export default function BusinessConnectionsPage() {
             ) : (
               <Card className="p-4 mb-7 space-y-3">
                 {mySellers.length > 1 && (
-                  <select aria-label="Posting as" className={FIELD} value={sellerId} onChange={(e) => setSellerId(e.target.value)}>
+                  <select aria-label="Posting as" className={FIELD} value={sellerId} onChange={(e) => { setSellerId(e.target.value); setState('') }}>
                     {mySellers.map((s) => <option key={s.id} value={s.id}>{s.business_name}</option>)}
                   </select>
                 )}
@@ -218,8 +221,9 @@ export default function BusinessConnectionsPage() {
                   <input aria-label="How much?" className={FIELD} maxLength={60} value={quantity} onChange={(e) => setQuantity(e.target.value)} placeholder="How much? e.g. 5 tonnes a month" />
                 </div>
                 <select aria-label="Where should the other business be?" className={FIELD} value={state} onChange={(e) => setState(e.target.value)}>
-                  <option value="">Connect me with businesses anywhere in Nigeria</option>
-                  {STATES.map((s) => <option key={s} value={s}>Only businesses in or serving {s}</option>)}
+                  <option value="">Connect me with businesses anywhere in {countryName(postingCountry)}</option>
+                  <option value={ANY_COUNTRY}>Connect me with businesses in any country</option>
+                  {postingCountry === DEFAULT_COUNTRY && STATES.map((s) => <option key={s} value={s}>Only businesses in or serving {s}</option>)}
                 </select>
                 <textarea aria-label="Details" className={`${FIELD} resize-none`} rows={2} maxLength={500} value={details} onChange={(e) => setDetails(e.target.value)} placeholder="Anything else they should know (optional)" />
                 <div className="flex items-center justify-between gap-3">

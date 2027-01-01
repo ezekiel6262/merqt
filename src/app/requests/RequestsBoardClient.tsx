@@ -3,18 +3,21 @@
 
 import { useEffect, useMemo, useState } from 'react'
 import Link from 'next/link'
-import { PLACES, STATES, placeLabel } from '@/lib/places'
+import { CITIES, PLACES, STATES, placeLabel } from '@/lib/places'
+import { DEFAULT_COUNTRY, currencyOf } from '@/lib/countries'
+import { useVisitorCountry } from '@/lib/useVisitorCountry'
+import { CountrySelect } from '@/components/shared/PlaceFields'
 import { TRADES } from '@/lib/trades'
 import { useRouter } from 'next/navigation'
 import { useUser } from '@clerk/nextjs'
 import { CldUploadWidget } from 'next-cloudinary'
-import { formatNaira } from '@/lib/format'
+import { currencySign, formatMoney } from '@/lib/format'
 import { useSupabaseClient } from '@/lib/supabase/client'
 import { ensureUserRow } from '@/lib/ensureUser'
 import { signInUrl } from '@/lib/returnTo'
 import { EMPTY_REQUEST, loadRequestDraft, RequestDraft, saveRequestDraft } from '@/lib/requestDraft'
 import { resolveActiveSellerId } from '@/lib/activeSeller'
-import { URGENCY_OPTIONS, urgencyClasses, urgencyLabel, respondToRequest } from '@/lib/requests'
+import { URGENCY_OPTIONS, urgencyClasses, urgencyLabel, requestPlace, respondToRequest } from '@/lib/requests'
 import { Button } from '@/components/ui/Button'
 import { Card } from '@/components/ui/Card'
 import { Avatar } from '@/components/ui/Avatar'
@@ -32,6 +35,8 @@ export function RequestsBoardClient({ initialRequests, availableNow }: { initial
   const [ownUserId, setOwnUserId] = useState<string | null>(null)
 
   const [draft, setDraft] = useState<RequestDraft>(EMPTY_REQUEST)
+  const visitorCountry = useVisitorCountry()
+  const country = draft.country || visitorCountry || DEFAULT_COUNTRY
   const [restored, setRestored] = useState(false)
   const [postError, setPostError] = useState('')
   const change = (values: Partial<RequestDraft>) => setDraft((prev) => ({ ...prev, ...values }))
@@ -74,6 +79,8 @@ export function RequestsBoardClient({ initialRequests, availableNow }: { initial
         description: draft.description.trim(),
         category: draft.category || null,
         location: draft.location || null,
+        country,
+        currency: currencyOf(country),
         budget: draft.budget ? parseFloat(draft.budget) : null,
         urgency: draft.urgency,
         image_url: draft.image,
@@ -117,7 +124,7 @@ export function RequestsBoardClient({ initialRequests, availableNow }: { initial
       return (
         r.description.toLowerCase().includes(q) ||
         (r.category && r.category.toLowerCase().includes(q)) ||
-        (r.location && r.location.toLowerCase().includes(q))
+        requestPlace(r).toLowerCase().includes(q)
       )
     })
   }, [requests, requestSearch, urgentOnly])
@@ -161,7 +168,7 @@ export function RequestsBoardClient({ initialRequests, availableNow }: { initial
             className="w-full min-h-[56px] border border-merqt-border rounded px-3 py-2.5 text-sm outline-none focus:border-merqt-indigo resize-none mb-3"
           />
           <datalist id="request-trades">{TRADES.map((t) => <option key={t} value={t} />)}</datalist>
-          <datalist id="request-places">{PLACE_LABELS.map((l) => <option key={l} value={l} />)}</datalist>
+          <datalist id="request-places">{(country === DEFAULT_COUNTRY ? PLACE_LABELS : Object.keys(CITIES[country] ?? {})).map((l) => <option key={l} value={l} />)}</datalist>
           <div className="flex gap-2.5 mb-3 flex-wrap">
             <input
               value={draft.category}
@@ -171,18 +178,19 @@ export function RequestsBoardClient({ initialRequests, availableNow }: { initial
               list="request-trades"
               className="flex-1 min-w-[160px] border border-merqt-border rounded px-3 py-2 text-sm outline-none focus:border-merqt-indigo"
             />
+            <div className="flex-1 min-w-[160px]"><CountrySelect value={country} onChange={(next) => change({ country: next, location: '' })} /></div>
             <input
               value={draft.location}
-              onChange={(e) => change({ location: e.target.value })}
-              placeholder="Where? (e.g. Lekki, Lagos)"
+              onChange={(e) => change({ location: e.target.value, country })}
+              placeholder={country === DEFAULT_COUNTRY ? 'Where? (e.g. Lekki, Lagos)' : 'Where? (area and city)'}
               aria-label="Where?"
               list="request-places"
               className="flex-1 min-w-[160px] border border-merqt-border rounded px-3 py-2 text-sm outline-none focus:border-merqt-indigo"
             />
             <input
               value={draft.budget}
-              onChange={(e) => change({ budget: e.target.value })}
-              placeholder="Budget (optional)"
+              onChange={(e) => change({ budget: e.target.value, country })}
+              placeholder={`Budget in ${currencySign(currencyOf(country))} (optional)`}
               type="number"
               className="flex-1 min-w-[160px] border border-merqt-border rounded px-3 py-2 text-sm outline-none focus:border-merqt-indigo"
             />
@@ -249,7 +257,7 @@ export function RequestsBoardClient({ initialRequests, availableNow }: { initial
                     <div>
                       <div className="text-sm font-semibold">{r.buyer?.name || 'Client'}</div>
                       <div className="text-xs text-merqt-text-muted">
-                        {r.location && `${r.location} · `}{new Date(r.created_at).toLocaleDateString('en-NG', { day: 'numeric', month: 'short' })}
+                        {requestPlace(r)} · {new Date(r.created_at).toLocaleDateString('en-NG', { day: 'numeric', month: 'short' })}
                       </div>
                     </div>
                   </Link>
@@ -259,7 +267,7 @@ export function RequestsBoardClient({ initialRequests, availableNow }: { initial
                     <div>
                       <div className="text-sm font-semibold">{r.buyer?.name || 'Client'}</div>
                       <div className="text-xs text-merqt-text-muted">
-                        {r.location && `${r.location} · `}{new Date(r.created_at).toLocaleDateString('en-NG', { day: 'numeric', month: 'short' })}
+                        {requestPlace(r)} · {new Date(r.created_at).toLocaleDateString('en-NG', { day: 'numeric', month: 'short' })}
                       </div>
                     </div>
                   </div>
@@ -278,7 +286,7 @@ export function RequestsBoardClient({ initialRequests, availableNow }: { initial
                 {r.category && (
                   <span className="text-[11px] font-semibold px-2.5 py-1 rounded bg-merqt-indigo-soft text-merqt-indigo-dark">{r.category}</span>
                 )}
-                {r.budget && <span className="text-xs text-merqt-text-muted">Budget: {formatNaira(r.budget)}</span>}
+                {r.budget && <span className="text-xs text-merqt-text-muted">Budget: {formatMoney(r.budget, r.currency)}</span>}
                 <div className="flex-1" />
                 {r.buyer_id === ownUserId ? (
                   <span className="text-xs text-merqt-text-muted">Your request</span>

@@ -6,13 +6,14 @@ export type RequestDraft = {
   description: string
   category: string
   location: string
+  country: string
   budget: string
   image: string | null
   urgency: 'urgent' | 'this_week' | 'flexible'
 }
 
 export const EMPTY_REQUEST: RequestDraft = {
-  description: '', category: '', location: '', budget: '', image: null, urgency: 'flexible',
+  description: '', category: '', location: '', country: '', budget: '', image: null, urgency: 'flexible',
 }
 
 export function loadRequestDraft(): RequestDraft | null {

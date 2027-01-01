@@ -7,6 +7,8 @@ import Link from 'next/link'
 import { useUser } from '@clerk/nextjs'
 import { CldUploadWidget } from 'next-cloudinary'
 import { useSupabaseClient } from '@/lib/supabase/client'
+import { DEFAULT_COUNTRY } from '@/lib/countries'
+import { useVisitorCountry } from '@/lib/useVisitorCountry'
 import { ensureUserRow } from '@/lib/ensureUser'
 import { makeSlug } from '@/lib/slug'
 import { getInitials } from '@/lib/format'
@@ -28,6 +30,9 @@ export default function ProfileSettingsPage() {
   const [yearsExperience, setYearsExperience] = useState('')
   const [certificationsInput, setCertificationsInput] = useState('')
   const [hasBusiness, setHasBusiness] = useState(false)
+  const [chosenCountry, setCountry] = useState('')
+  const visitorCountry = useVisitorCountry()
+  const country = chosenCountry || visitorCountry || DEFAULT_COUNTRY
   const [state, setState] = useState('')
   const [area, setArea] = useState('')
   const [slug, setSlug] = useState('')
@@ -54,7 +59,7 @@ export default function ProfileSettingsPage() {
       if (!user) return
       const id = await ensureUserRow(supabase, user)
       const { data } = await supabase.from('users')
-        .select('name, bio, headline, skills, years_experience, certifications, state, area, slug, avatar_url, cover_photo_url, name_changed_at, slug_changed_at, network_visible')
+        .select('name, bio, headline, skills, years_experience, certifications, country, state, area, slug, avatar_url, cover_photo_url, name_changed_at, slug_changed_at, network_visible')
         .eq('id', id).single()
       setUserId(id)
       setName(data?.name ?? '')
@@ -63,6 +68,7 @@ export default function ProfileSettingsPage() {
       setSkillsInput((data?.skills ?? []).join(', '))
       setYearsExperience(data?.years_experience != null ? String(data.years_experience) : '')
       setCertificationsInput((data?.certifications ?? []).join(', '))
+      setCountry(data?.state ? data.country : '')
       setState(data?.state ?? '')
       setArea(data?.area ?? '')
       setSlug(data?.slug ?? '')
@@ -94,7 +100,8 @@ export default function ProfileSettingsPage() {
           skills: skillsInput.trim() ? skillsInput.split(',').map((s) => s.trim()).filter(Boolean) : null,
           years_experience: yearsExperience.trim() ? parseInt(yearsExperience, 10) : null,
           certifications: certificationsInput.trim() ? certificationsInput.split(',').map((s) => s.trim()).filter(Boolean) : null,
-          state: state || null,
+          country,
+          state: state.trim() || null,
           area: area.trim() || null,
           slug: link,
           avatar_url: avatarUrl || null,
@@ -236,7 +243,7 @@ export default function ProfileSettingsPage() {
             <label className="block text-sm font-semibold mb-1">
               Where are you based? <span className="font-normal text-merqt-text-muted">(shown on your profile)</span>
             </label>
-            <PlaceFields state={state} area={area} onChange={(s, a) => { setState(s); setArea(a) }} />
+            <PlaceFields country={country} state={state} area={area} onChange={(p) => { setCountry(p.country); setState(p.state); setArea(p.area) }} />
           </div>
 
           <div>

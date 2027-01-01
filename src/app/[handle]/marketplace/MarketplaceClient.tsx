@@ -3,7 +3,7 @@
 
 import { useMemo, useState } from 'react'
 import Link from 'next/link'
-import { formatNaira, timeAgo } from '@/lib/format'
+import { formatMoney, timeAgo } from '@/lib/format'
 import { Badge } from '@/components/ui/Badge'
 
 type Tab = 'products' | 'services'
@@ -86,7 +86,7 @@ export function MarketplaceClient({ seller, products }: { seller: any; products:
                     <Gallery images={p.images} />
                     <div className="p-3">
                       <div className="text-[13.5px] font-semibold mb-1">{p.name}</div>
-                      <div className="font-mono text-sm font-semibold text-merqt-indigo mb-1.5">{formatNaira(p.price)}</div>
+                      <div className="font-mono text-sm font-semibold text-merqt-indigo mb-1.5">{formatMoney(p.price, seller.currency)}</div>
                       {p.negotiable && <Badge label="Offers OK" tone="ochre" />}
                       <div className="text-[11px] text-merqt-text-muted mt-1.5">Listed {timeAgo(p.created_at)}</div>
                     </div>
@@ -115,7 +115,7 @@ export function MarketplaceClient({ seller, products }: { seller: any; products:
                         <div className="text-[11px] text-merqt-text-muted mt-1">Listed {timeAgo(s.created_at)}</div>
                       </div>
                       <div className="font-mono text-[13.5px] font-semibold text-merqt-indigo whitespace-nowrap">
-                        {s.price > 0 ? `from ${formatNaira(s.price)}` : 'Get quote'}
+                        {s.price > 0 ? `from ${formatMoney(s.price, seller.currency)}` : 'Get quote'}
                       </div>
                     </div>
                     <Gallery images={s.images} />

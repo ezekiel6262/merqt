@@ -2,17 +2,19 @@
 
 import { useState } from 'react'
 import { Button } from '@/components/ui/Button'
-import { inNigeria, mapsLinks, MAX_ADDRESS, type BusinessLocation } from '@/lib/businessLocation'
+import { countryName } from '@/lib/countries'
+import { inCountry, mapsLinks, MAX_ADDRESS, type BusinessLocation } from '@/lib/businessLocation'
 
 type Result = { placeId: string; name: string; address: string; lat: number; lng: number }
 
 const INPUT = 'w-full border border-merqt-border rounded px-3 py-2 text-sm outline-none focus:border-merqt-indigo'
 
-export function LocationPicker({ value, onChange, near, suggestion }: {
+export function LocationPicker({ value, onChange, near, country, suggestion }: {
   value: BusinessLocation
   onChange: (next: BusinessLocation) => void
   // The state and area already chosen, to search there first.
   near: string
+  country: string
   // What to search for when nothing is typed: the business name.
   suggestion: string
 }) {
@@ -22,7 +24,7 @@ export function LocationPicker({ value, onChange, near, suggestion }: {
   const [error, setError] = useState('')
   const [accuracy, setAccuracy] = useState<number | null>(null)
   const pinned = value.lat != null && value.lng != null
-  const links = mapsLinks({ ...value, city: near })
+  const links = mapsLinks({ ...value, city: near, country })
 
   async function search() {
     const text = query.trim() || suggestion.trim()
@@ -32,7 +34,7 @@ export function LocationPicker({ value, onChange, near, suggestion }: {
     setResults(null)
     try {
       const res = await fetch('/api/businesses/location/search', {
-        method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ query: text, near }),
+        method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ query: text, near, country }),
       })
       const data = await res.json()
       if (!res.ok) throw new Error(data.error)
@@ -51,7 +53,7 @@ export function LocationPicker({ value, onChange, near, suggestion }: {
     navigator.geolocation.getCurrentPosition(
       ({ coords }) => {
         setBusy(null)
-        if (!inNigeria(coords.latitude, coords.longitude)) { setError('You seem to be outside Nigeria. Search for the address instead.'); return }
+        if (!inCountry(country, coords.latitude, coords.longitude)) { setError(`You seem to be outside ${countryName(country)}. Search for the address instead.`); return }
         setResults(null)
         setAccuracy(Math.round(coords.accuracy))
         onChange({

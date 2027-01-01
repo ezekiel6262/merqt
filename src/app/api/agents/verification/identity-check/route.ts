@@ -45,12 +45,12 @@ export async function POST(req: Request) {
       inlineData: { mimeType: file.type, data: Buffer.from(await file.arrayBuffer()).toString('base64') },
     }
 
-    const prompt = `You are a pre-screening assistant for Merqt, a trade marketplace in Nigeria. A seller ("${sellerRow.business_name}") has uploaded a document for identity verification.
+    const prompt = `You are a pre-screening assistant for Merqt, a trade marketplace used in Nigeria and other countries. A seller ("${sellerRow.business_name}") has uploaded a document for identity verification.
 
 You CANNOT confirm this document is authentic or that it belongs to this person - that requires a human reviewer. Your ONLY job is to catch obviously invalid submissions before a human looks at the rest.
 
 Look at the attached image and decide:
-- looksLikeValidDocument: true if the image plausibly shows a government-issued ID (national ID, driver's license, passport, voter's card) or a business registration/CAC certificate. false if it is blank, an unrelated photo (e.g. a product photo, a selfie with no visible document, a meme, a screenshot of something else entirely).
+- looksLikeValidDocument: true if the image plausibly shows a government-issued ID from any country (national ID, driver's license, passport, voter's card) or a business registration certificate (such as CAC in Nigeria). false if it is blank, an unrelated photo (e.g. a product photo, a selfie with no visible document, a meme, a screenshot of something else entirely).
 - reason: one short sentence. If false, explain what's wrong so the seller knows what to resubmit. If true, just note what type of document it appears to be.
 
 Never claim to verify the person's actual identity or the document's authenticity - only whether the right TYPE of document was submitted.`

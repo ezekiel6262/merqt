@@ -5,7 +5,8 @@ import { useUser } from '@clerk/nextjs'
 import { useSupabaseClient } from '@/lib/supabase/client'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
-import { formatNaira } from '@/lib/format'
+import { formatMoney, formatNaira } from '@/lib/format'
+import { DEFAULT_CURRENCY } from '@/lib/countries'
 import { ONLINE_PAYMENTS } from '@/lib/payments'
 import { ESCROW_FEE_LABEL, escrowFee, sellerShare } from '@/lib/fees'
 import { DISPUTE_CATEGORY_LABEL } from '@/lib/disputes'
@@ -81,6 +82,7 @@ export default function SellerOrdersPage() {
   const [cancelReasonDraft, setCancelReasonDraft] = useState<Record<string, string>>({})
   const [activeSellerCount, setActiveSellerCount] = useState(0)
   const [activeSellerName, setActiveSellerName] = useState('')
+  const [currency, setCurrency] = useState(DEFAULT_CURRENCY)
 
   async function loadOrders() {
     if (!user) return
@@ -90,12 +92,14 @@ export default function SellerOrdersPage() {
     if (!userRow) { setLoading(false); return }
 
     const { data: sellerRows } = await supabase
-      .from('sellers').select('id, business_name').eq('user_id', userRow.id).order('created_at', { ascending: true })
+      .from('sellers').select('id, business_name, currency').eq('user_id', userRow.id).order('created_at', { ascending: true })
     const mySellers = sellerRows ?? []
     setActiveSellerCount(mySellers.length)
     const activeSellerId = resolveActiveSellerId(mySellers)
     if (!activeSellerId) { setLoading(false); return }
-    setActiveSellerName(mySellers.find((s) => s.id === activeSellerId)?.business_name ?? '')
+    const active = mySellers.find((s) => s.id === activeSellerId)
+    setActiveSellerName(active?.business_name ?? '')
+    setCurrency(active?.currency ?? DEFAULT_CURRENCY)
 
     const { data: orderRows } = await supabase
       .from('orders')
@@ -271,14 +275,14 @@ export default function SellerOrdersPage() {
                     <div className="flex-1">
                       <p className="font-semibold text-sm">{o.product?.name}</p>
                       <p className="text-xs text-merqt-text-muted">
-                        From {o.buyer?.name || 'a client'} · listed at {formatNaira(o.product?.price ?? 0)}
+                        From {o.buyer?.name || 'a client'} · listed at {formatMoney(o.product?.price ?? 0, currency)}
                       </p>
                     </div>
-                    <p className="font-mono text-sm font-semibold text-merqt-indigo">{formatNaira(o.amount)}</p>
+                    <p className="font-mono text-sm font-semibold text-merqt-indigo">{formatMoney(o.amount, currency)}</p>
                   </div>
                   {actionError?.id === o.id && <p className="text-xs text-merqt-ochre-dark mb-2">{actionError?.message}</p>}
                   {o.message && <p className="text-sm text-merqt-text-muted mb-3">&ldquo;{o.message}&rdquo;</p>}
-                  {ONLINE_PAYMENTS && (
+                  {ONLINE_PAYMENTS && currency === 'NGN' && (
                     <p className="text-xs text-merqt-text-muted mb-3">
                       If they pay through Merqt, you receive {formatNaira(sellerShare(o.amount, escrowFee(o.amount)))} after the {ESCROW_FEE_LABEL} fee.
                     </p>
@@ -349,7 +353,7 @@ export default function SellerOrdersPage() {
                       From {o.buyer?.name || 'a client'}
                     </p>
                   </div>
-                  <p className="font-mono text-sm font-semibold text-merqt-indigo">{formatNaira(o.total_amount)}</p>
+                  <p className="font-mono text-sm font-semibold text-merqt-indigo">{formatMoney(o.total_amount, o.currency)}</p>
                 </div>
 
                 {nudges[o.id] && (
@@ -388,7 +392,7 @@ export default function SellerOrdersPage() {
                       <p><span className="text-merqt-text-muted">Where:</span> {o.delivery_address}</p>
                     )}
                     {o.budget && (
-                      <p><span className="text-merqt-text-muted">Budget:</span> {formatNaira(o.budget)}</p>
+                      <p><span className="text-merqt-text-muted">Budget:</span> {formatMoney(o.budget, o.currency)}</p>
                     )}
                   </div>
                 )}
@@ -493,7 +497,7 @@ export default function SellerOrdersPage() {
                         <p className="font-semibold text-sm">{r.description}</p>
                         <p className="text-xs text-merqt-text-muted">From {r.buyer?.name || 'a client'}</p>
                       </div>
-                      {r.budget && <p className="font-mono text-sm font-semibold text-merqt-indigo">{formatNaira(r.budget)}</p>}
+                      {r.budget && <p className="font-mono text-sm font-semibold text-merqt-indigo">{formatMoney(r.budget, r.currency)}</p>}
                     </div>
                     {r.image_url && (
                       // eslint-disable-next-line @next/next/no-img-element

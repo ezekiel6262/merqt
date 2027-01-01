@@ -9,8 +9,8 @@ import { useSupabaseClient } from '@/lib/supabase/client'
 import { ensureUserRow } from '@/lib/ensureUser'
 import { signInUrl } from '@/lib/returnTo'
 import { resolveActiveSellerId } from '@/lib/activeSeller'
-import { urgencyClasses, urgencyLabel, respondToRequest, isRequestTerminal, cancelRequest } from '@/lib/requests'
-import { formatNaira } from '@/lib/format'
+import { urgencyClasses, urgencyLabel, requestPlace, respondToRequest, isRequestTerminal, cancelRequest } from '@/lib/requests'
+import { formatMoney } from '@/lib/format'
 import { Button } from '@/components/ui/Button'
 import { Card } from '@/components/ui/Card'
 import { Avatar } from '@/components/ui/Avatar'
@@ -84,7 +84,7 @@ export function RequestDetailClient({ request }: { request: any }) {
                 <div>
                   <div className="text-sm font-semibold">{request.buyer?.name || 'Client'}</div>
                   <div className="text-xs text-merqt-text-muted">
-                    {request.location && `${request.location} · `}
+                    {requestPlace(request)} · 
                     {new Date(request.created_at).toLocaleDateString('en-NG', { day: 'numeric', month: 'short' })}
                   </div>
                 </div>
@@ -95,7 +95,7 @@ export function RequestDetailClient({ request }: { request: any }) {
                 <div>
                   <div className="text-sm font-semibold">{request.buyer?.name || 'Client'}</div>
                   <div className="text-xs text-merqt-text-muted">
-                    {request.location && `${request.location} · `}
+                    {requestPlace(request)} · 
                     {new Date(request.created_at).toLocaleDateString('en-NG', { day: 'numeric', month: 'short' })}
                   </div>
                 </div>
@@ -119,7 +119,7 @@ export function RequestDetailClient({ request }: { request: any }) {
                 {request.category}
               </span>
             )}
-            {request.budget && <span className="text-xs text-merqt-text-muted">Budget: {formatNaira(request.budget)}</span>}
+            {request.budget && <span className="text-xs text-merqt-text-muted">Budget: {formatMoney(request.budget, request.currency)}</span>}
           </div>
 
           {isOwnRequest ? (

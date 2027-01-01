@@ -56,7 +56,7 @@ export async function POST(req: Request) {
   let tip = seller.growth_tip ?? ''
 
   try {
-    const prompt = `You are a growth coach for sellers on Merqt, a trade marketplace in Nigeria. Give this seller ONE short, specific, actionable tip to improve their business on the platform, based on their own numbers compared to similar sellers.
+    const prompt = `You are a growth coach for sellers on Merqt, a trade marketplace used in Nigeria and other countries. Give this seller ONE short, specific, actionable tip to improve their business on the platform, based on their own numbers compared to similar sellers.
 
 This seller (category: ${seller.category}):
 - Rating: ${Number(seller.rating).toFixed(1)} out of 5

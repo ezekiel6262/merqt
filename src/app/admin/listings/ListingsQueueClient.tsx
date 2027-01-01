@@ -2,7 +2,7 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 
 import { useState } from 'react'
-import { formatNaira } from '@/lib/format'
+import { formatMoney } from '@/lib/format'
 import { Button } from '@/components/ui/Button'
 import { Card } from '@/components/ui/Card'
 
@@ -47,7 +47,7 @@ export function ListingsQueueClient({ initialListings }: { initialListings: any[
                   <p className="font-semibold text-sm">{p.name}</p>
                   <p className="text-xs text-merqt-text-muted">{p.seller?.business_name} · {p.type}</p>
                 </div>
-                <p className="font-mono text-sm font-semibold text-merqt-indigo">{formatNaira(p.price)}</p>
+                <p className="font-mono text-sm font-semibold text-merqt-indigo">{formatMoney(p.price, p.seller?.currency)}</p>
               </div>
 
               {p.description && <p className="text-sm text-merqt-text mb-3">{p.description}</p>}

@@ -25,7 +25,7 @@ export async function POST(req: Request) {
       .map((p, i) => `${i + 1}. id=${p.id} | ${p.isSeller ? 'business' : 'buyer'} | category=${p.category ?? 'none'} | posted ${p.hoursAgo}h ago | "${p.excerpt}"`)
       .join('\n')
 
-    const prompt = `You are ranking a social feed for a Merqt user (a trade marketplace in Nigeria).
+    const prompt = `You are ranking a social feed for a Merqt user (a trade marketplace used in Nigeria and other countries).
 Viewer's interests: follows businesses in these categories: ${interests.followedCategories.join(', ') || 'none'}. ${interests.ownCategory ? `They run a business in "${interests.ownCategory}".` : 'They are a buyer with no business of their own.'}
 
 Candidate posts, newest first:

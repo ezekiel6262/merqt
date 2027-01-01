@@ -6,6 +6,7 @@ type Props = {
   address?: string | null
   placeId?: string | null
   city?: string | null
+  country?: string | null
 }
 
 export function LocationMap(props: Props) {

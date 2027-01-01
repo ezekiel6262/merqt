@@ -44,7 +44,7 @@ export async function POST(req: Request) {
 
   let note = 'This order hasn\'t been updated in a while - consider following up.'
   try {
-    const prompt = `You are an operations assistant for Merqt, a trade marketplace in Nigeria. A seller has an order/request that has been sitting in the same status for a while without progressing. Write ONE short, friendly, actionable sentence nudging the seller to move it forward.
+    const prompt = `You are an operations assistant for Merqt, a trade marketplace used in Nigeria and other countries. A seller has an order/request that has been sitting in the same status for a while without progressing. Write ONE short, friendly, actionable sentence nudging the seller to move it forward.
 
 Type: ${order.is_service ? 'service request' : 'product order'}
 Current status: "${order.status}"

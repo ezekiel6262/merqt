@@ -1,3 +1,4 @@
+import { countryName } from '@/lib/countries'
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import type { SupabaseClient } from '@supabase/supabase-js'
 
@@ -66,4 +67,9 @@ export async function respondToRequest(
   })
 
   return conversationId
+}
+
+// "Osu, Accra, Ghana". The country always shows, as requests come from anywhere.
+export function requestPlace(request: { location?: string | null; country?: string | null }) {
+  return [request.location, countryName(request.country)].filter(Boolean).join(', ')
 }

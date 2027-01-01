@@ -12,11 +12,12 @@ import { Button } from '@/components/ui/Button'
 import { Card } from '@/components/ui/Card'
 import { Avatar } from '@/components/ui/Avatar'
 import { TradeSelect } from '@/components/shared/TradeSelect'
-import { PlaceFields } from '@/components/shared/PlaceFields'
+import { PlaceFields, type Place } from '@/components/shared/PlaceFields'
 
 type Sort = 'recommended' | 'rating' | 'orders'
-export type InitialSearch = { q: string; category: string; trade: string | null; state: string; area: string; near: boolean }
+export type InitialSearch = { q: string; category: string; trade: string | null; country: string; state: string; area: string; near: boolean }
 
+const ANYWHERE: Place = { country: '', state: '', area: '' }
 const PILL = 'px-3 py-1.5 rounded-pill border border-merqt-border bg-merqt-surface text-xs text-merqt-text whitespace-nowrap'
 
 export function DiscoverClient({
@@ -28,8 +29,8 @@ export function DiscoverClient({
 }) {
   const [search, setSearch] = useState(initial.q)
   const [choice, setChoice] = useState<TradeChoice>({ category: initial.category, trade: initial.trade })
-  const [state, setState] = useState(initial.state)
-  const [area, setArea] = useState(initial.area)
+  const [chosen, setChosen] = useState<Place>({ country: initial.country, state: initial.state, area: initial.area })
+  const { country, state, area } = chosen
   const [nearMe, setNearMe] = useState(initial.near)
   const [sort, setSort] = useState<Sort>('recommended')
   const [verifiedOnly, setVerifiedOnly] = useState(false)
@@ -51,7 +52,7 @@ export function DiscoverClient({
 
   function searchNearMe() {
     clearAnswer()
-    setNearMe(true); setState(''); setArea('')
+    setNearMe(true); setChosen(ANYWHERE)
     if (!myLocation) requestLocation()
   }
 
@@ -64,12 +65,12 @@ export function DiscoverClient({
       const res = await fetch('/api/agents/concierge/search', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ query: search }),
+        body: JSON.stringify({ query: search, country: country || undefined }),
       })
       const data = await res.json()
-      if (!res.ok || (!data.trade && !data.category && !data.state)) return
+      if (!res.ok || (!data.trade && !data.category && !data.country)) return
       if (data.trade || data.category) setChoice({ category: data.category ?? '', trade: data.trade ?? null })
-      if (data.state) { setNearMe(false); setState(data.state); setArea(data.area ?? '') }
+      if (data.country) { setNearMe(false); setChosen({ country: data.country, state: data.state ?? '', area: data.area ?? '' }) }
       // With only a place understood, the other words still have to count.
       if (!data.trade && !data.category) setKeywords(data.keywords ?? [])
       setExplanation(data.explanation ?? '')
@@ -83,10 +84,10 @@ export function DiscoverClient({
 
   const place: SearchPlace = useMemo(() => {
     if (nearMe) return { where: myLocation && nearestPlace(myLocation), point: myLocation, radiusKm }
-    if (!state) return { where: null, point: null, radiusKm }
-    const where = { state, area: area.trim() || undefined }
+    if (!country) return { where: null, point: null, radiusKm }
+    const where = { country, state: state.trim(), area: area.trim() || undefined }
     return { where, point: where.area ? pointFor(where) : null, radiusKm }
-  }, [nearMe, myLocation, state, area, radiusKm])
+  }, [nearMe, myLocation, country, state, area, radiusKm])
 
   const results = useMemo(() => {
     return sellers
@@ -107,12 +108,12 @@ export function DiscoverClient({
       })
   }, [sellers, verifiedOnly, availableNowOnly, choice, keywords, search, place, sort])
 
-  const placeName = nearMe ? (myLocation ? 'near you' : '') : state ? `in ${placeLabel({ state, area: area.trim() || undefined })}` : ''
-  const filtering = !!(search || choice.category || state || nearMe || verifiedOnly || availableNowOnly || keywords.length)
+  const placeName = nearMe ? (myLocation ? 'near you' : '') : country ? `in ${placeLabel({ country, state: state.trim(), area: area.trim() || undefined })}` : ''
+  const filtering = !!(search || choice.category || country || nearMe || verifiedOnly || availableNowOnly || keywords.length)
 
   function clearAll() {
     clearAnswer()
-    setSearch(''); setChoice({ category: '', trade: null }); setState(''); setArea(''); setNearMe(false)
+    setSearch(''); setChoice({ category: '', trade: null }); setChosen(ANYWHERE); setNearMe(false)
     setVerifiedOnly(false); setAvailableNowOnly(false)
   }
 
@@ -141,7 +142,7 @@ export function DiscoverClient({
           </div>
           {explanation && <p className="text-xs text-merqt-indigo-dark">{explanation}</p>}
 
-          <div className="grid gap-2 md:grid-cols-[1fr_1.4fr_auto]">
+          <div className="grid gap-2 md:grid-cols-[1fr_1.9fr_auto]">
             <TradeSelect
               label="Trade"
               emptyLabel="Any trade"
@@ -150,18 +151,18 @@ export function DiscoverClient({
               onChange={(next) => { setChoice(next); clearAnswer() }}
             />
             <PlaceFields
-              state={state}
-              area={area}
-              emptyLabel={nearMe ? 'Near me' : 'Anywhere in Nigeria'}
+              {...chosen}
+              anyCountryLabel={nearMe ? 'Near me' : 'Any country'}
+              stateLabel="Any state"
               areaPlaceholder="Any area"
-              onChange={(s, a) => { setNearMe(false); setState(s); setArea(a); clearAnswer() }}
+              onChange={(next) => { setNearMe(false); setChosen(next); clearAnswer() }}
             />
             <Button variant={nearMe ? 'primary' : 'ghost'} aria-pressed={nearMe} disabled={locationStatus === 'requesting'} onClick={nearMe ? () => setNearMe(false) : searchNearMe}>
               {locationStatus === 'requesting' ? 'Locating...' : 'Near me'}
             </Button>
           </div>
           {nearMe && locationStatus === 'denied' && (
-            <p className="text-xs text-merqt-ochre-dark">We couldn&apos;t get your location. Choose your state and area instead.</p>
+            <p className="text-xs text-merqt-ochre-dark">We couldn&apos;t get your location. Choose your country and area instead.</p>
           )}
         </Card>
 

@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server'
-import { inNigeria } from '@/lib/businessLocation'
+import { isPoint } from '@/lib/businessLocation'
 
 // Proxied server-side so the Google Maps API key never reaches the client -
 // same reasoning as the moderation agent proxying Cloudinary images for
@@ -10,7 +10,7 @@ export async function GET(req: Request) {
   const { searchParams } = new URL(req.url)
   const lat = Number(searchParams.get('lat'))
   const lng = Number(searchParams.get('lng'))
-  if (!inNigeria(lat, lng)) return NextResponse.json({ error: 'A place in Nigeria is required' }, { status: 400 })
+  if (!isPoint(lat, lng)) return NextResponse.json({ error: 'A place is required' }, { status: 400 })
 
   const params = new URLSearchParams({
     center: `${lat},${lng}`,

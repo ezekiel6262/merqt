@@ -5,14 +5,16 @@ import { useRouter } from 'next/navigation'
 import { TradeChoice } from '@/lib/trades'
 import { Button } from '@/components/ui/Button'
 import { TradeSelect } from './TradeSelect'
-import { PlaceFields } from './PlaceFields'
+import { PlaceFields, type Place } from './PlaceFields'
+import { useVisitorCountry } from '@/lib/useVisitorCountry'
 
 export function HomeSearch() {
   const router = useRouter()
   const [choice, setChoice] = useState<TradeChoice>({ category: '', trade: null })
   const [text, setText] = useState('')
-  const [state, setState] = useState('')
-  const [area, setArea] = useState('')
+  const [chosen, setChosen] = useState<Place | null>(null)
+  const visitorCountry = useVisitorCountry()
+  const place = chosen ?? { country: visitorCountry, state: '', area: '' }
 
   function open(near: boolean) {
     const params = new URLSearchParams()
@@ -20,9 +22,10 @@ export function HomeSearch() {
     else if (choice.trade) params.set('trade', choice.trade)
     else if (choice.category) params.set('category', choice.category)
     if (near) params.set('near', '1')
-    else if (state) {
-      params.set('state', state)
-      if (area.trim()) params.set('area', area.trim())
+    else {
+      params.set('country', place.country || 'any')
+      if (place.state.trim()) params.set('state', place.state.trim())
+      if (place.area.trim()) params.set('area', place.area.trim())
     }
     router.push(`/discover?${params}`)
   }
@@ -32,7 +35,7 @@ export function HomeSearch() {
       <h1 className="sr-only">Find a business</h1>
       <form
         onSubmit={(e: FormEvent) => { e.preventDefault(); open(false) }}
-        className="bg-merqt-surface border border-merqt-border rounded-card p-4 grid gap-2 md:grid-cols-[1fr_1.4fr_auto_auto]"
+        className="bg-merqt-surface border border-merqt-border rounded-card p-4 grid gap-2 md:grid-cols-[1fr_1.9fr_auto_auto]"
       >
         <TradeSelect
           label="Who do you need?"
@@ -42,7 +45,7 @@ export function HomeSearch() {
           onChange={setChoice}
           onText={setText}
         />
-        <PlaceFields state={state} area={area} emptyLabel="Anywhere in Nigeria" areaPlaceholder="Any area" onChange={(s, a) => { setState(s); setArea(a) }} />
+        <PlaceFields {...place} anyCountryLabel="Any country" stateLabel="Any state" areaPlaceholder="Any area" onChange={setChosen} />
         <Button type="submit">Search</Button>
         <Button type="button" variant="ghost" onClick={() => open(true)}>Near me</Button>
       </form>

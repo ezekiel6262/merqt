@@ -51,7 +51,7 @@ export function BusinessLocationCard({ seller, onSaved }: { seller: any; onSaved
 
       {draft ? (
         <>
-          <LocationPicker value={draft} onChange={setDraft} near={seller.city ?? ''} suggestion={seller.business_name ?? ''} />
+          <LocationPicker value={draft} onChange={setDraft} near={seller.city ?? ''} country={seller.country} suggestion={seller.business_name ?? ''} />
           {error && <p role="alert" className="text-[13px] text-merqt-ochre-dark mt-3">{error}</p>}
           <div className="flex flex-wrap gap-2.5 mt-4">
             <Button variant="primary" disabled={saving || (!draft.address.trim() && draft.lat == null)} onClick={() => save(draft)}>
@@ -62,7 +62,7 @@ export function BusinessLocationCard({ seller, onSaved }: { seller: any; onSaved
           </div>
         </>
       ) : hasLocation ? (
-        <LocationMap lat={current.lat} lng={current.lng} address={current.address} placeId={current.placeId} city={seller.city} />
+        <LocationMap lat={current.lat} lng={current.lng} address={current.address} placeId={current.placeId} city={seller.city} country={seller.country} />
       ) : (
         <>
           <p className="text-[13px] text-merqt-text-muted mb-3">

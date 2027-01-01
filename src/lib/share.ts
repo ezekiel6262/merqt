@@ -32,20 +32,8 @@ export function shareMessage(b: Shareable, isOwner: boolean): string {
 
 export const whatsappShareUrl = (message: string) => `https://wa.me/?text=${encodeURIComponent(message)}`
 
-// WhatsApp only accepts the full international number, but people type
-// 0803 123 4567. Returns null when it can't be a real number.
-export function whatsappNumber(raw: string | null | undefined): string | null {
-  let digits = (raw ?? '').replace(/\D/g, '').replace(/^00/, '')
-  if (/^2340\d{10}$/.test(digits)) digits = `234${digits.slice(4)}`
-  else if (/^0[789]\d{9}$/.test(digits)) digits = `234${digits.slice(1)}`
-  else if (/^[789]\d{9}$/.test(digits)) digits = `234${digits}`
-  return /^[1-9]\d{9,14}$/.test(digits) ? digits : null
-}
-
-export function whatsappChatUrl(raw: string | null | undefined, message: string): string | null {
-  const number = whatsappNumber(raw)
-  return number && `https://wa.me/${number}?text=${encodeURIComponent(message)}`
-}
+// number comes from fullNumber() in phone.ts.
+export const whatsappChatUrl = (number: string, message: string) => `https://wa.me/${number}?text=${encodeURIComponent(message)}`
 
 // Apps keep a copy of a preview picture for a long time, so its address
 // changes whenever something shown on it does.
