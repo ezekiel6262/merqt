@@ -22,6 +22,8 @@ import { Card } from '@/components/ui/Card'
 import { MetricCard } from '@/components/ui/Stat'
 import { Skeleton } from '@/components/ui/Skeleton'
 import { ShareBusiness } from '@/components/shared/ShareBusiness'
+import { ContactCard } from '@/components/shared/ContactCard'
+import { MERQT_WHATSAPP } from '@/lib/whatsappVerify'
 import { BusinessLocationCard } from '@/components/shared/BusinessLocationCard'
 
 export default function DashboardPage() {
@@ -643,6 +645,7 @@ export default function DashboardPage() {
           const checklist = [
             { done: products.length > 0, label: 'Add your first listing' },
             { done: !!seller.verified, label: 'Verify your identity' },
+            ...(MERQT_WHATSAPP ? [{ done: !!seller.whatsapp_verified_at, label: 'Verify your WhatsApp number' }] : []),
             { done: !!(seller.bio && seller.bio.trim()), label: 'Write a bio for your profile' },
           ]
           const remaining = checklist.filter((c) => !c.done).length
@@ -675,6 +678,7 @@ export default function DashboardPage() {
           <MetricCard value={`${Math.round(seller.completion_rate)}%`} label="Completion" />
         </div>
 
+        <ContactCard key={`contact-${seller.id}`} seller={seller} onSaved={loadData} />
         <BusinessLocationCard key={seller.id} seller={seller} onSaved={loadData} />
 
         {(growthTip || growthTipLoading) && (

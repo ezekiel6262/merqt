@@ -26,6 +26,9 @@ export function computeTrustBadges(seller: any, extra?: ExtendedBadgeSignals): T
   if (seller.verified) {
     badges.push({ key: 'identity', label: 'Identity verified', tone: 'success' })
   }
+  if (seller.whatsapp_verified_at && seller.whatsapp) {
+    badges.push({ key: 'whatsapp', label: 'WhatsApp verified', tone: 'success' })
+  }
   if (seller.google_place_id) {
     badges.push({ key: 'location', label: 'On Google Maps', tone: 'indigo' })
   }
